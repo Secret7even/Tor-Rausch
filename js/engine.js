@@ -1,37 +1,33 @@
 /* TORRAUSCH – Spiellogik. Kein DOM, kein Zeichnen, damit sie testbar bleibt.
-   Koordinaten: x = 0 ist die Mitte, y = 0 die Abschussstelle, y wächst nach oben. */
+   Meter: x = 0 ist die Tormitte, y = 0 der Boden. Der Ball startet bei z = 0, die Torlinie liegt bei z = -GOAL.dist. */
 (function (root) {
   'use strict';
 
+  const GOAL = { half: 2.1, height: 2.3, dist: 8 };
+  const BALL = 0.17;
   const RULES = {
-    pointsGate: 100,        // Tor getroffen
-    pointsPerfect: 200,     // Tor genau in der Mitte getroffen
-    perfectZone: 0.3,       // Anteil der halben Torbreite, der als Mitte zählt
-    streakPerMulti: 5,      // so viele Tore in Serie je Multiplikator-Stufe
-    maxMulti: 8,
-    hitsPerLevel: 8,
-    energyMax: 100,
-    energyGate: 11,
-    energyPerfect: 17,
-    energyMiss: 18,
-    drainBase: 4.5,         // Energieverlust pro Sekunde in Stufe 1
-    drainPerLevel: 0.85,
-    drainMax: 45,
-    slowFactor: 0.35,       // Zeitlupe, solange gehalten wird
-    slowDrain: 2.6,         // Energieverlust in Zeitlupe, Vielfaches
-    shotSpeed: 1050,
-    shotRadius: 7,
-    topY: 540,
-    fieldHalf: 185,
+    streakPerMulti: 3, maxMulti: 8,
+    bull: 0.42,                    // innerer Anteil des Ziels, der als Volltreffer zählt (Punkte mal 2)
+    curlBonus: 100,                // angeschnitten am Hindernis vorbei
+    pullBonus: 250, pullSecs: 3,   // Line nachziehen
+    hitsPerHour: 6,
+    highStart: 75, highHit: 13, highBull: 19, highMiss: 11,
+    decayBase: 3.6, decayPerHour: 0.5,
+    bodyWater: 26, bodyRest: 0.35, bodyPerHour: 0.075,
+    bodyBull: 0.6,                 // sauber getroffen belastet weniger
+    mix: 0.2,
+    effectSecs: 14, effectHit: 0.55,
   };
-
-  const LEVELS = ['Flimmerkeller', 'Gummibahnhof', 'Saal der Nickenden Lampen', 'Hafen ohne Wasser',
-    'Kichernde Kuppel', 'Treppenhaus Seitwärts', 'Amt für Funkenflug', 'Rückwärtsgarten', 'Nullpunkt-Revue'];
-  const levelName = (n) => LEVELS[Math.min(n, LEVELS.length) - 1];
-
-  const PATTERNS = ['gleiten', 'flitzen', 'stocken', 'atmen', 'hopsen'];
-  const SLOTS = [{ y: 325, from: 1 }, { y: 455, from: 3 }, { y: 195, from: 6 }];
-  const CLOUDS = [{ y: 390, from: 4 }, { y: 260, from: 7 }];
+  /* body = was ein Treffer den Körper kostet, from = ab welcher Stunde das Ziel vorkommt */
+  const KINDS = {
+    shot: { name: 'Alkohol', points: 100, body: 4.5, from: 1 },
+    pill: { name: 'Ecstasy', points: 150, body: 6.5, from: 1 },
+    coke: { name: 'Kokain', points: 250, body: 9, from: 1 },
+    joint: { name: 'Cannabis', points: 150, body: 3.5, from: 2 },
+    speed: { name: 'Speed', points: 200, body: 8, from: 3 },
+    water: { name: 'Wasser', points: 50, body: 0, from: 1 },
+  };
+  const SUBSTANCES = ['shot', 'pill', 'coke', 'joint', 'speed'];
 
   function rng(seed) {
     let a = seed >>> 0;
@@ -42,134 +38,152 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  function seedFrom(text) {
-    let h = 2166136261;
-    for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-    return h >>> 0;
-  }
+  function seedFrom(text) { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const multiFor = (streak) => Math.min(RULES.maxMulti, 1 + Math.floor(streak / RULES.streakPerMulti));
-  const drainFor = (level) => Math.min(RULES.drainMax, RULES.drainBase + RULES.drainPerLevel * (level - 1));
+  const hourFor = (hits) => 1 + Math.floor(hits / RULES.hitsPerHour);
+  const clockFor = (hour) => ((22 + hour) % 24) + ' Uhr';
 
-  function place(g, dt) {
-    // phase läuft 0..4 für eine volle Hin- und Herbewegung; 0 und 2 sind die Mitte.
-    let rate = g.speed / g.amp;
-    if (g.kind === 'stocken') rate *= 0.5 + 1.1 * Math.pow(Math.sin(g.age * 2.6), 2);
-    g.age += dt;
-    g.phase = (g.phase + rate * dt) % 4;
-    const p = g.phase;
-    const tri = p < 1 ? p : p < 3 ? 2 - p : p - 4;
-    let x = tri;
-    if (g.kind === 'gleiten' || g.kind === 'atmen') x = Math.sin(p * Math.PI / 2);
-    if (g.kind === 'hopsen') {
-      const step = Math.floor(p), f = Math.min(1, (p - step) / 0.35), e = f * f * (3 - 2 * f);
-      const at = [0, 1, 0, -1];
-      x = at[(step + 3) % 4] + (at[step] - at[(step + 3) % 4]) * e;
+  /* Aufstellung Nummer n: nur von Startwert und n abhängig. Gleicher Tag, gleiche Nacht. */
+  function setup(seed, n) {
+    const r = rng(seed + n * 7919), h = hourFor(n), targets = [], blocks = [];
+    const count = n < 2 ? 1 : Math.min(3, 1 + Math.floor(r() * (h > 1 ? 2.6 : 1.7)));
+    const pool = SUBSTANCES.filter((k) => KINDS[k].from <= h);
+    const slots = [-1.35, 0, 1.35].sort(() => r() - 0.5);
+    const water = n > 2 && (r() < 0.3 || n % 4 === 3);   // spätestens jede vierte Aufstellung bringt Wasser
+    for (let i = 0; i < count + (water ? 1 : 0) && i < 3; i++) {
+      const isWater = water && i === 0;
+      const kind = isWater ? 'water' : n < 3 ? ['shot', 'pill', 'coke'][n] : pool[Math.floor(r() * pool.length)];
+      const moves = h > 1 && r() < Math.min(0.85, 0.25 + h * 0.09);
+      const rad = Math.max(0.29, 0.43 - h * 0.013);
+      const x = n === 0 ? 0 : slots[i] + (r() - 0.5) * 0.3, y = n === 0 ? 1.1 : 0.55 + r() * 1.2;
+      const solo = count + (water ? 1 : 0) === 1;
+      targets.push({ id: n * 10 + i, kind, cx: x, cy: y, r: rad, ax: moves ? (solo ? 0.9 : 0.24) : 0, ay: moves && r() < 0.5 ? 0.3 : 0, w: 1 + h * 0.13 + r() * 0.6, ph: r() * 6.28, x, y });
     }
-    g.x = x * g.amp * g.dir;
-    g.w = g.half * (g.kind === 'atmen' ? 0.88 + 0.22 * Math.sin(g.age * 3) : 1);
+    // Hindernisse: ab 0 Uhr, aber immer wieder auch freie Schüsse
+    if (h > 1 && r() < Math.min(0.85, 0.42 + h * 0.06)) {
+      const many = h > 3 && r() < Math.min(0.6, h * 0.07) ? 2 : 1;
+      for (let i = 0; i < many; i++) {
+        const x = r(), type = x < 0.45 ? 'guard' : x < 0.78 ? 'dancer' : 'mirrorball';
+        const side = many === 2 ? (i ? 1 : -1) : r() < 0.5 ? -1 : 1;
+        blocks.push({ id: n * 10 + i, type, z: type === 'mirrorball' ? 5.8 : 4.6 + i * 1.1, cx: side * (0.35 + r() * 0.65), ax: type === 'guard' ? (h > 4 ? 0.5 : 0) : type === 'dancer' ? 0.35 : 1.3, w: type === 'mirrorball' ? 1.7 : 0.9 + h * 0.06, ph: r() * 6.28, x: 0, y: type === 'mirrorball' ? 1.55 : 0, half: type === 'guard' ? 0.36 : 0.27, top: type === 'guard' ? 1.92 : 1.75, r: 0.33 });
+      }
+    }
+    return { targets, blocks };
+  }
+  function place(o, clock) {
+    const a = clock * o.w + o.ph;
+    o.x = o.cx + o.ax * Math.sin(a);
+    if (o.kind) { o.x = clamp(o.x, -GOAL.half + o.r, GOAL.half - o.r); o.y = clamp(o.cy + o.ay * Math.cos(a), o.r, GOAL.height - o.r); }
+  }
+  // Ballbahn: u = 0 am Punkt, u = 1 auf der Torlinie. bend biegt die Bahn seitlich, das Ziel bleibt gleich.
+  function pathAt(shot, u) {
+    const hump = 4 * u * (1 - u);
+    return { x: shot.ax * u + shot.bend * hump, y: BALL + (shot.ay - BALL) * u + shot.arc * hump, z: u * GOAL.dist };
+  }
+  function blocked(shot, u, b) {
+    const p = pathAt(shot, u), d = Math.abs(p.x - b.x);
+    if (b.type === 'mirrorball') return Math.hypot(p.x - b.x, p.y - b.y) < b.r + BALL * 0.7;
+    return d < b.half + BALL * 0.6 && p.y < b.top;
   }
 
   function create(seed) {
-    // Jede Tor-Ebene hat ihren eigenen Zufall: gleiche Tagesnummer, gleiche Torfolge.
-    const dice = SLOTS.map((_, i) => rng(seed + i * 7919));
     const s = {
-      time: 0, score: 0, streak: 0, bestStreak: 0, multi: 1, hits: 0, perfects: 0, shots: 0, misses: 0,
-      level: 1, energy: RULES.energyMax, slow: false, over: false, gates: [], clouds: [], shot: null,
+      time: 0, clock: 0, tempo: 1, hour: 1, score: 0, streak: 0, bestStreak: 0, multi: 1, shots: 0, hits: 0, bulls: 0, misses: 0,
+      high: RULES.highStart, body: 100, over: false, end: '', crash: 0, pull: null, shot: null, ball: { x: 0, y: BALL, z: 0 },
+      fx: { shot: 0, pill: 0, coke: 0, joint: 0, speed: 0 }, taken: { shot: 0, pill: 0, coke: 0, joint: 0, speed: 0, water: 0 },
+      targets: [], blocks: [], round: 0, wait: 0,
     };
+    function arrange() { const a = setup(seed, s.round); s.targets = a.targets; s.blocks = a.blocks; for (const o of s.targets.concat(s.blocks)) place(o, s.clock); }
+    const active = () => SUBSTANCES.filter((k) => s.fx[k] > 0.12).length;
+    function add(points) { const p = Math.round(points * s.multi); s.score += p; return p; }
 
-    function makeGate(i) {
-      const r = dice[i], a = r(), b = r(), c = r(), d = r();
-      const L = s.level;
-      const kinds = Math.min(PATTERNS.length, 1 + Math.floor((L + 1) / 2));
-      return {
-        slot: i, y: SLOTS[i].y, kind: PATTERNS[Math.floor(a * kinds)],
-        half: Math.max(27, 47 - 2.2 * (L - 1)) * (0.94 + 0.12 * b),
-        amp: Math.min(150, 105 + 6 * L) * (0.85 + 0.15 * c),
-        speed: Math.min(330, 135 + 17 * L) * (0.9 + 0.2 * b),
-        phase: d < 0.5 ? 1 : 3, dir: c < 0.5 ? 1 : -1,   // startet immer am Rand, nie in der Schusslinie
-        x: 0, w: 0, age: 0, dead: 0,
+    /* aim = Punkt auf der Torebene, bend = Seitenschnitt in Metern, power 0..1 */
+    function shoot(x, y, bend, power) {
+      if (s.over || s.shot || s.wait > 0 || s.pull) return false;
+      const drunk = s.fx.shot * 0.3;       // Alkohol: der Fuß macht nicht ganz, was der Kopf will
+      const pw = clamp(power, 0, 1);
+      s.shots++;
+      s.shot = {
+        u: 0, ax: clamp(x + Math.sin(s.time * 1.9) * drunk, -5, 5), ay: clamp(y + Math.cos(s.time * 1.4) * drunk * 0.5, BALL, 5), bend: clamp(bend, -1.6, 1.6),
+        arc: 0.42 - 0.27 * pw, secs: (0.86 - 0.32 * pw) * (1 - 0.2 * s.fx.coke), done: false,
       };
-    }
-    function fill() {
-      SLOTS.forEach((slot, i) => {
-        if (s.level >= slot.from && !s.gates.some((g) => g.slot === i)) {
-          const g = makeGate(i); place(g, 0); s.gates.push(g);
-        }
-      });
-      CLOUDS.forEach((c, i) => {
-        if (s.level >= c.from && !s.clouds.some((k) => k.slot === i)) {
-          s.clouds.push({ slot: i, y: c.y, x: 170, phase: 1, r: 25, speed: 0.8 + 0.25 * i });
-        }
-      });
-    }
-
-    function miss(out, why, x, y) {
-      const lost = s.streak;
-      s.shot = null; s.streak = 0; s.multi = 1; s.misses++;
-      s.energy -= RULES.energyMiss;
-      out.push({ type: 'miss', why, x, y, lost });
-    }
-    // Ein Schuss, der mindestens ein Tor getroffen hat, hält die Serie – egal, was danach passiert.
-    function endShot(out, why, x, y) {
-      if (s.shot.hits) { out.push({ type: 'end', why, x, y }); s.shot = null; } else miss(out, why, x, y);
-    }
-
-    function fire() {
-      if (s.over || s.shot) return false;
-      s.shot = { x: 0, y: 0, hits: 0 }; s.shots++;
       return true;
     }
-
-    function moveShot(dt, out) {
-      const from = s.shot.y, to = from + RULES.shotSpeed * dt;
-      const things = s.gates.filter((g) => !g.dead).concat(s.clouds)
-        .filter((o) => o.y > from && o.y <= to).sort((a, b) => a.y - b.y);
-      for (const o of things) {
-        const d = Math.abs(o.x - s.shot.x);
-        if (o.r) {
-          if (d < o.r) { endShot(out, 'wolke', s.shot.x, o.y); return; }
-          continue;
-        }
-        if (d <= o.w - RULES.shotRadius * 0.5) {
-          const perfect = d <= o.w * RULES.perfectZone;
-          s.shot.hits++; s.hits++; s.streak++;
-          if (perfect) s.perfects++;
-          s.bestStreak = Math.max(s.bestStreak, s.streak);
-          const before = s.multi;
-          s.multi = multiFor(s.streak);
-          const points = (perfect ? RULES.pointsPerfect : RULES.pointsGate) * s.multi * s.shot.hits;
-          s.score += points;
-          s.energy = Math.min(RULES.energyMax, s.energy + (perfect ? RULES.energyPerfect : RULES.energyGate));
-          o.dead = 0.38;
-          out.push({ type: 'hit', perfect, points, chain: s.shot.hits, streak: s.streak, x: o.x, y: o.y, w: o.w, multiUp: s.multi > before });
-          const lv = 1 + Math.floor(s.hits / RULES.hitsPerLevel);
-          if (lv > s.level) { s.level = lv; out.push({ type: 'level', level: lv, name: levelName(lv) }); }
-        } else if (d < o.w + RULES.shotRadius) { endShot(out, 'rahmen', s.shot.x, o.y); return; }
+    function miss(out, why, p) {
+      const lost = s.streak;
+      s.streak = 0; s.multi = 1; s.misses++; s.high -= RULES.highMiss;
+      out.push({ type: 'miss', why, lost, x: p.x, y: p.y, z: p.z });
+      s.shot = null; s.wait = 0.45;
+    }
+    function hit(out, t, p) {
+      const k = KINDS[t.kind], reach = t.r * (1 + 0.25 * s.fx.pill) + BALL * 0.6;
+      const bull = Math.hypot(p.x - t.x, p.y - t.y) < reach * RULES.bull, curl = s.blocks.length > 0 && Math.abs(s.shot.bend) > 0.4;
+      const before = s.multi;
+      s.hits++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak); s.multi = multiFor(s.streak); if (bull) s.bulls++;
+      const points = add(k.points * (bull ? 2 : 1) + (curl ? RULES.curlBonus : 0));
+      s.high = Math.min(100, s.high + (bull ? RULES.highBull : RULES.highHit));
+      s.taken[t.kind]++;
+      let mix = 0;
+      if (t.kind === 'water') s.body = Math.min(100, s.body + RULES.bodyWater);
+      else {
+        s.fx[t.kind] = Math.min(1, s.fx[t.kind] + RULES.effectHit); mix = Math.max(0, active() - 1);
+        s.body -= k.body * (1 + RULES.mix * mix) * (1 + RULES.bodyPerHour * (s.hour - 1)) * (bull ? RULES.bodyBull : 1);
       }
-      s.shot.y = to;
-      const open = s.gates.some((g) => !g.dead && g.y > to);
-      if (to > RULES.topY || (s.shot.hits && !open)) endShot(out, 'vorbei', s.shot.x, to);
+      out.push({ type: 'hit', kind: t.kind, points, bull, curl, mix: mix + 1, x: t.x, y: t.y, r: t.r, id: t.id, streak: s.streak, multiUp: s.multi > before });
+      s.shot = null; s.wait = 0.55; s.round++;
+      const h = hourFor(s.hits); if (h > s.hour) { s.hour = h; out.push({ type: 'hour', hour: h, name: clockFor(h) }); }
+      if (t.kind === 'coke' && s.body > 0) s.pull = { left: RULES.pullSecs, done: 0 };
+      s.targets = s.targets.filter((o) => o !== t);
+    }
+    // Line nachziehen: done läuft von 0 bis 1 und wird von der Oberfläche gemeldet
+    function pull(done) {
+      const out = []; if (!s.pull) return out;
+      s.pull.done = Math.max(s.pull.done, done);
+      if (s.pull.done >= 1) { out.push({ type: 'pull', points: add(RULES.pullBonus) }); s.fx.coke = 1; s.high = Math.min(100, s.high + 8); s.pull = null; }
+      return out;
+    }
+
+    function fly(dt, out) {
+      const sh = s.shot, from = sh.u, to = Math.min(1, from + dt / sh.secs);
+      for (const b of s.blocks.slice().sort((a, c) => a.z - c.z)) {
+        const u = b.z / GOAL.dist; if (u > from && u <= to && blocked(sh, u, b)) { s.ball = pathAt(sh, u); miss(out, b.type, s.ball); return; }
+      }
+      sh.u = to; s.ball = pathAt(sh, to);
+      if (to < 1) return;
+      const p = s.ball, near = s.targets.map((t) => [Math.hypot(p.x - t.x, p.y - t.y) - t.r * (1 + 0.25 * s.fx.pill), t]).sort((a, b) => a[0] - b[0])[0];
+      const inX = GOAL.half - Math.abs(p.x), inY = GOAL.height - p.y;
+      if (near && near[0] < BALL * 0.6 && inX > 0 && inY > 0) hit(out, near[1], p);
+      else if (inX > BALL * 0.6 && inY > BALL * 0.6) miss(out, 'netz', p);
+      else if (inX > -BALL && inY > -BALL) miss(out, 'pfosten', p);
+      else miss(out, 'vorbei', p);
     }
 
     function step(dt) {
       const out = [];
       if (s.over) return out;
-      s.time += dt;
-      s.energy -= drainFor(s.level) * (s.slow ? RULES.slowDrain : 1) * dt;
-      const w = s.slow ? dt * RULES.slowFactor : dt;
-      for (const g of s.gates) { if (g.dead) g.dead = Math.max(0, g.dead - w) || -1; else place(g, w); }
-      s.gates = s.gates.filter((g) => g.dead !== -1);
-      for (const c of s.clouds) { c.phase += c.speed * w; c.x = 165 * Math.sin(c.phase + Math.PI / 2 * c.slot); }
-      if (s.shot) moveShot(dt, out);
-      fill();
-      if (s.energy <= 0 && !s.shot) { s.energy = 0; s.over = true; out.push({ type: 'over' }); }
+      if (s.pull) { s.pull.left -= dt; if (s.pull.left <= 0) s.pull = null; return out; }   // beim Ziehen steht die Welt still
+      const f = s.fx;
+      s.tempo = 1 + 0.55 * f.speed + 0.15 * f.coke - 0.4 * f.joint;
+      s.time += dt; s.clock += dt * s.tempo;
+      for (const k of SUBSTANCES) {
+        const was = f[k]; f[k] = Math.max(0, was - dt / RULES.effectSecs);
+        if ((k === 'coke' || k === 'speed') && was > 0 && !f[k]) { s.crash = 1; out.push({ type: 'crash', kind: k }); }   // nach dem Hoch das Loch
+      }
+      s.crash = Math.max(0, s.crash - dt / 7);
+      s.high -= (RULES.decayBase + RULES.decayPerHour * (s.hour - 1)) * (1 + 0.5 * s.crash) * dt;
+      s.body = Math.min(100, s.body + RULES.bodyRest * dt);
+      for (const o of s.targets.concat(s.blocks)) place(o, s.clock);
+      if (s.shot) fly(dt, out);
+      else if (s.wait > 0) { s.wait -= dt; if (s.wait <= 0) { s.ball = { x: 0, y: BALL, z: 0 }; arrange(); } }
+      if (s.body <= 0 || (s.high <= 0 && !s.shot)) { s.end = s.body <= 0 ? 'absturz' : 'nuechtern'; s.body = Math.max(0, s.body); s.high = Math.max(0, s.high); s.pull = null; s.over = true; out.push({ type: 'over', end: s.end }); }
       return out;
     }
-    fill();
-    return { state: s, step, fire, hold(on) { s.slow = on && !s.over; } };
+    arrange();
+    return { state: s, step, shoot, pull };
   }
 
-  const api = { RULES, LEVELS, SLOTS, CLOUDS, create, place, levelName, multiFor, drainFor, seedFrom };
+  const api = { GOAL, BALL, RULES, KINDS, SUBSTANCES, create, setup, place, pathAt, blocked, multiFor, hourFor, clockFor, seedFrom };
   root.TR_ENGINE = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

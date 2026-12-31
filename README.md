@@ -1,43 +1,43 @@
 # TORRAUSCH – Wie lang geht dein Rausch?
 
-Ein-Finger-Arcade-Spiel für Handy und Desktop. Funken fliegen durch schwebende Neon-Tore, Serien treiben den
-Multiplikator hoch, ein Fehlschuss beendet die Serie. „Rausch“ meint hier Tempo, Licht und Treffer, nichts zum Konsumieren.
+Arcade-Spiel **ab 18** für Handy und Desktop. Ein Tor steht im Techno-Club, im Tor hängen Ziele, du wischst den Ball darauf.
+Jedes Ziel ist ein Rauschmittel und verändert Bild, Ton und Steuerung. Irgendwann ist die Nacht vorbei: nüchtern oder Absturz.
 
-**Starten:** `index.html` im Browser öffnen. Kein Build, keine Abhängigkeiten, keine externen Dienste.
+Das Spiel ist Fiktion. Es nennt keine Mengen, Mischungen oder Bezugswege, zeigt Folgen und nennt Hilfsangebote. Vor dem Start
+steht eine Altersabfrage; sie ist eine Selbstauskunft, keine echte Prüfung.
+
+**Starten:** `index.html` im Browser öffnen (WebGL nötig). Kein Build, keine externen Dienste.
 **Tests:** `node --test test/engine.test.js`
 
 ## Steuerung
 
 | Geste | Tastatur | Wirkung |
 |---|---|---|
-| Tippen | Leertaste | Funke fliegt gerade nach oben |
-| Halten | Leertaste halten | Zeitlupe, kostet Energie |
-| Loslassen | Leertaste loslassen | Schuss |
-| Pause-Knopf | P oder Esc | Pause (auch beim Verlassen des Tabs) |
+| Vom Ball zum Ziel wischen | Pfeile zielen, Leertaste schießt | Der Ball fliegt dorthin, wo du loslässt |
+| Im Bogen wischen | A / D | Anschneiden, am Hindernis vorbei |
+| Schnell wischen | – | Flacher und härter |
+| Line entlangwischen | Pfeil rechts | Bonus nach einem Kokain-Treffer |
 
 ## Regeln
 
-Alle Werte stehen in `RULES` in `js/engine.js`; die Regelseite im Spiel liest sie von dort.
+Alle Werte stehen in `RULES` und `KINDS` in `js/engine.js`; die Regelseite im Spiel liest sie von dort.
 
-- Tor 100 Punkte, Volltreffer 200, jeweils mal Multiplikator. Das zweite Tor im selben Schuss zählt doppelt, das dritte dreifach.
-- Multiplikator: alle 5 Tore in Serie +1, von ×1 bis ×8. Je Stufe leuchtet ein Bogen der Kulisse.
-- Ein Schuss ohne Tor beendet die Serie (×1) und kostet 18 Energie. Punkte bleiben.
-- Energie läuft ständig ab, je Stufe schneller. Tor +11, Volltreffer +17. Bei 0 ist die Runde vorbei.
-- Alle 8 Tore eine neue Stufe: schnellere, engere Tore und neue Bewegungen. Zweites Tor ab Stufe 3, Nörgelwolke ab 4, drittes Tor ab 6, zweite Wolke ab 7.
+- Alkohol 100, Ecstasy 150, Cannabis 150, Speed 200, Kokain 250, Wasser 50 Punkte. Volltreffer zählt doppelt.
+- Angeschnitten bei Hindernissen +100, Line durchgezogen +250. Alles mal Multiplikator.
+- Multiplikator: alle 3 Treffer in Serie +1, von ×1 bis ×8. Ein Fehlschuss (Netz, Pfosten, vorbei, Hindernis) beendet die Serie.
+- **Rausch** fällt ständig, Treffer füllen ihn. Bei 0 bist du nüchtern, die Nacht ist vorbei.
+- **Körper** sinkt mit jedem Mittel, beim Mischen stärker. Wasser füllt ihn. Bei 0 kommt der Absturz.
+- Alle 6 Treffer vergeht eine Stunde: kleinere und bewegte Ziele, ab 0 Uhr Türsteher, Tänzer und Discokugeln.
 
-## Progression
+## Progression und Ranglisten
 
-- **Lumen** gibt es nur fürs Spielen: 1 pro Tor, +1 pro Volltreffer, +2 pro Stufe, dazu 8 einmalige Aufgaben. Kein Echtgeld.
-- **Shop:** 6 Figuren, 5 Funken, 4 Kulissen. Reine Optik, kein Vorteil.
-- **Tagesrausch:** An einem Datum bekommen alle dieselbe Torfolge.
-
-## Ranglisten
-
-Ohne Server gibt es „Meine Top 10“ im Browser. Als Claude-Artifact kommen „Alle Zeiten“ und „Heute“ dazu
-(`js/store.js`, ein Eintrag je Person unter `scores/<id>`). Die Punkte meldet der Browser selbst; für einen
-öffentlichen Wettbewerb mit Preisen müsste ein Server die Runden nachrechnen.
+- Garderobenmarken gibt es nur fürs Spielen; dazu 8 einmalige Aufgaben. Kein Echtgeld.
+- Shop: 4 Bälle, 4 Clubs, 3 Musikrichtungen. Reine Optik und Musik.
+- „Nacht des Tages“: An einem Datum bekommen alle dieselben Aufstellungen.
+- Ohne Server gibt es „Meine Top 10“ im Browser. Als Claude-Artifact kommen gemeinsame Listen dazu (`js/store.js`).
+  Die Punkte meldet der Browser selbst; ein Wettbewerb mit Preisen bräuchte einen Server, der nachrechnet.
 
 ## Dateien
 
-`js/engine.js` Spiellogik ohne DOM · `js/art.js` Figuren, Tore, Kulissen · `js/store.js` Spielstand, Shop, Ranglisten ·
-`js/sound.js` erzeugter Klang · `js/main.js` Schleife, Eingabe, Bildschirme · `fonts/` Bungee und Outfit (SIL OFL, `fonts/OFL.txt`)
+`js/engine.js` Spiellogik ohne DOM · `js/stage.js` 3D-Welt und Rausch-Filter · `js/sound.js` erzeugter Techno · `js/store.js` Spielstand,
+Shop, Ranglisten · `js/main.js` Schleife, Wischen, Bildschirme · `js/vendor/three.js` three.js 0.170 (MIT) · `fonts/` Anton und Outfit (SIL OFL)

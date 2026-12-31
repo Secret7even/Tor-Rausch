@@ -3,42 +3,56 @@
 <head>
 <meta charset="utf-8">
 <title>TORRAUSCH</title>
-<meta name="claude:search" content="Ein-Finger-Arcade-Spiel im Browser: Man schießt Funken durch schwebende Neon-Tore, baut Serien und Multiplikatoren auf und versucht, möglichst lange durchzuhalten. Mit schrägen Figuren, freischaltbaren Designs, Tagesrunde und Rangliste. Neonfarben auf schwarzem Grund. Highscore-Spiel, Timing-Spiel, Reaktionsspiel.">
+<meta name="claude:search" content="Arcade-Spiel ab 18 in einem Techno-Club: Man wischt einen Ball auf Ziele in einem Tor, mit und ohne Hindernisse. Jedes Ziel ist ein Rauschmittel und verzerrt Bild, Ton und Steuerung, bis die Nacht im Absturz endet. Realistische dunkle 3D-Optik mit Serien, Multiplikator, Shop und Rangliste. Highscore-Spiel, Torschuss-Spiel, Wisch-Spiel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="TORRAUSCH – Wie lang geht dein Rausch? Ein eigenständiges Highscore-Arcade-Spiel.">
+<meta name="description" content="TORRAUSCH – Wie lang geht dein Rausch? Arcade-Spiel ab 18.">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<canvas id="stage" tabindex="0" aria-label="Spielfeld. Leertaste oder Antippen schießt, Halten verlangsamt die Zeit."></canvas>
+<canvas id="stage"></canvas>
+<canvas id="over" tabindex="0" aria-label="Spielfeld. Vom Ball zum Ziel wischen. Mit Tastatur: Pfeiltasten zielen, Leertaste schießt."></canvas>
 
 <div id="hud" hidden>
-  <div class="bar" role="meter" aria-label="Rausch-Energie" aria-valuemin="0" aria-valuemax="100"><i id="energy"></i></div>
+  <div class="meters">
+    <div><span>Rausch</span><div class="bar" role="meter" aria-label="Rausch" aria-valuemin="0" aria-valuemax="100"><i id="high"></i></div></div>
+    <div><span>Körper</span><div class="bar body" role="meter" aria-label="Körper" aria-valuemin="0" aria-valuemax="100"><i id="body"></i></div></div>
+  </div>
   <div class="row">
-    <div><b id="score">0</b><span id="level"></span></div>
-    <div class="mid"><b id="multi">×1</b><span id="pips"></span></div>
+    <div><b id="score">0</b><span id="clock"></span></div>
+    <div class="mid"><b id="multi">×1</b><span id="streak"></span></div>
     <button id="pause" class="ghost" aria-label="Pause"><svg viewBox="0 0 20 20" width="20" height="20"><path d="M5 3h3.5v14H5zM11.500 3H15v14h-3.500z" fill="currentColor"/></svg></button>
   </div>
 </div>
+<div id="pops" aria-hidden="true"></div>
 <p id="hint" aria-live="polite"></p>
 
 <main>
-<section id="menu" class="screen home">
+<section id="gate" class="screen home" hidden>
+  <header><h1>TORRAUSCH</h1></header>
+  <div class="card">
+    <h2 tabindex="-1">Ab 18 Jahren</h2>
+    <p>Dieses Spiel zeigt Alkohol und illegale Drogen, Kontrollverlust und Zusammenbrüche. Es ist Fiktion, keine Empfehlung.</p>
+    <p>Lichteffekte und Bildverzerrungen können bei Epilepsie Anfälle auslösen. In den Einstellungen lassen sie sich abschalten.</p>
+    <button id="adult" class="go">Ich bin 18 oder älter</button>
+    <button id="minor">Ich bin jünger</button>
+  </div>
+</section>
+
+<section id="menu" class="screen home" hidden>
   <header><h1>TORRAUSCH</h1><p>Wie lang geht dein Rausch?</p></header>
   <nav>
     <p id="best"></p>
-    <button id="play" class="go">Runde starten</button>
-    <button id="daily" class="alt"><span>Tagesrausch</span><small>Heute für alle dieselben Tore</small></button>
-    <div class="trio">
-      <button data-go="shop">Shop</button><button data-go="board">Rangliste</button><button data-go="rules">Regeln</button>
-    </div>
+    <button id="play" class="go">Nacht starten</button>
+    <button id="daily" class="alt"><span>Nacht des Tages</span><small>Heute für alle dieselben Ziele</small></button>
+    <div class="trio"><button data-go="shop">Shop</button><button data-go="board">Rangliste</button><button data-go="rules">Regeln</button></div>
   </nav>
   <claude-share></claude-share>
 </section>
 
 <section id="shop" class="screen page" hidden>
   <header><button data-go="menu" class="ghost">Zurück</button><h2 tabindex="-1">Shop</h2><span class="purse" id="purse"></span></header>
-  <p>Lumen gibt es nur fürs Spielen: 1 pro Tor, 1 extra pro Volltreffer, 2 pro Stufe. Alle Designs sind reine Optik.</p>
+  <p>Garderobenmarken gibt es nur fürs Spielen: 1 pro Treffer, 1 extra pro Volltreffer, 2 pro Stunde. Alles hier ist reine Optik und Musik.</p>
   <div class="tabs" role="group" aria-label="Kategorie" id="shoptabs"></div>
   <div id="goods" class="goods"></div>
   <h3>Aufgaben</h3>
@@ -52,48 +66,54 @@
   <ol id="ranks" class="ranks"></ol>
   <form id="join" hidden>
     <label for="nick">Dein Spielname. Er ist für alle sichtbar, die das Spiel hier öffnen.</label>
-    <div><input id="nick" maxlength="16" autocomplete="off" placeholder="z. B. Funkenfritz"><button class="go">Eintragen</button></div>
+    <div><input id="nick" maxlength="16" autocomplete="off" placeholder="z. B. Letzter Gast"><button class="go">Eintragen</button></div>
   </form>
 </section>
 
 <section id="rules" class="screen page" hidden>
   <header><button data-go="menu" class="ghost">Zurück</button><h2 tabindex="-1">Regeln</h2><span></span></header>
   <div class="moves">
-    <div><b>Tippen</b><p>Der Funke fliegt gerade nach oben. Triff durchs Tor.</p></div>
-    <div><b>Halten</b><p>Zeitlupe, solange dein Finger liegt. Kostet Energie.</p></div>
-    <div><b>Loslassen</b><p>Schuss. Am Computer geht das mit der Leertaste.</p></div>
+    <div><b>Wischen</b><p>Vom Ball zum Ziel. Wo du loslässt, fliegt er hin. Schnell gewischt fliegt er flacher und härter.</p></div>
+    <div><b>Anschneiden</b><p>Im Bogen wischen, und der Ball dreht sich um Türsteher und Tänzer herum.</p></div>
+    <div><b>Ziehen</b><p>Nach einem Treffer auf den Spiegel die Line entlangwischen. Gibt Bonuspunkte.</p></div>
   </div>
+  <h3>Was im Tor hängt</h3>
+  <dl id="kinds" class="kinds"></dl>
   <h3>Punkte</h3>
   <dl id="points"></dl>
   <h3>Multiplikator</h3>
   <div id="multis" class="multis"></div>
   <p id="multitext"></p>
-  <h3>Runde und Rausch</h3>
+  <h3>Wann die Nacht endet</h3>
   <p id="energytext"></p>
-  <p>Trifft ein Schuss kein einziges Tor, ist die Serie vorbei: Er fliegt vorbei, prallt am Rahmen ab oder verpufft in einer Nörgelwolke. Ein Treffer genügt, damit der ganze Schuss zählt.</p>
   <h3>Einstellungen</h3>
   <div id="toggles" class="toggles"></div>
+  <h3>Im echten Leben</h3>
+  <p>Bei einem Zusammenbruch sofort 112 rufen und sagen, was genommen wurde. Die Sucht- und Drogenhotline berät anonym und rund um die Uhr: 01806 313031 (kostenpflichtig).</p>
 </section>
 
 <section id="paused" class="screen over" hidden>
-  <h2 tabindex="-1">Pause</h2>
-  <button id="resume" class="go">Weiter</button>
-  <button id="quit">Runde beenden</button>
+  <h2 tabindex="-1">Kurz draußen</h2>
+  <button id="resume" class="go">Wieder rein</button>
+  <button id="quit">Nacht beenden</button>
 </section>
 
 <section id="result" class="screen over" hidden>
-  <p id="lasted"></p>
+  <p id="ending"></p>
   <h2 tabindex="-1" id="final"></h2>
+  <p id="lasted"></p>
   <p id="record"></p>
   <dl id="stats"></dl>
+  <p id="after"></p>
   <p id="unlocked"></p>
-  <button id="again" class="go">Noch eine Runde</button>
+  <button id="again" class="go">Noch eine Nacht</button>
   <div class="trio two"><button data-go="board">Rangliste</button><button data-go="menu">Menü</button></div>
 </section>
 </main>
 
+<script src="js/vendor/three.js"></script>
 <script src="js/engine.js"></script>
-<script src="js/art.js"></script>
+<script src="js/stage.js"></script>
 <script src="js/store.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/main.js"></script>

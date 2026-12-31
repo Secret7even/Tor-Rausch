@@ -4,58 +4,69 @@ const E = require('../js/engine.js');
 const play = require('./bot.js');
 const R = E.RULES;
 
-// Stellt ein stehendes Tor an die gewünschte Stelle und schießt einmal.
-function shoot(g, gates) {
-  g.state.gates = gates.map(([slot, x]) => ({ slot, y: E.SLOTS[slot].y, kind: 'gleiten', half: 45, amp: 1, speed: 0, phase: 1, dir: 1, x, w: 45, age: 1, dead: 0 }));
-  g.state.gates.forEach((o) => { o.amp = Math.abs(o.x) || 0.001; o.dir = Math.sign(o.x) || 1; });
-  assert.ok(g.fire());
-  const out = [];
-  while (g.state.shot) out.push(...g.step(1 / 120));
+const target = (kind, x, y) => ({ id: 1, kind, cx: x, cy: y, r: 0.4, ax: 0, ay: 0, w: 1, ph: 0, x, y });
+const block = (type, x, z) => ({ id: 2, type, z, cx: x, ax: 0, w: 1, ph: 0, x, y: 1.5, half: 0.36, top: 1.9, r: 0.33 });
+// Hängt Ziele ins Tor, schießt einmal und gibt die Ereignisse zurück.
+function shoot(g, x, y, { targets = [target('shot', 0, 1)], blocks = [], bend = 0 } = {}) {
+  while (g.state.wait > 0 || g.state.pull) g.step(1 / 120);
+  Object.assign(g.state, { targets, blocks, high: 100, body: 100 }); for (const k in g.state.fx) g.state.fx[k] = 0;
+  assert.ok(g.shoot(x, y, bend, 0.6));
+  const out = []; while (g.state.shot) out.push(...g.step(1 / 120));
   return out;
 }
 
-test('Tor zählt 100, Volltreffer 200', () => {
+test('Treffer zählt, Volltreffer doppelt', () => {
   const g = E.create(1);
-  shoot(g, [[0, 30]]); assert.equal(g.state.score, 100);
-  shoot(g, [[0, 0]]); assert.equal(g.state.score, 300);
-  assert.equal(g.state.perfects, 1);
+  shoot(g, 0.35, 1); assert.equal(g.state.score, 100);
+  shoot(g, 0, 1); assert.equal(g.state.score, 300); assert.equal(g.state.bulls, 1);
 });
-test('alle 5 Tore steigt der Multiplikator, höchstens auf 8', () => {
+test('alle 3 Treffer steigt der Multiplikator, höchstens auf 8', () => {
   const g = E.create(1);
-  for (let i = 0; i < 5; i++) shoot(g, [[0, 30]]);
-  assert.equal(g.state.multi, 2);
-  assert.equal(g.state.score, 4 * 100 + 200);
-  assert.equal(E.multiFor(35), 8); assert.equal(E.multiFor(500), 8);
+  for (let i = 0; i < 3; i++) shoot(g, 0.35, 1);
+  assert.equal(g.state.multi, 2); assert.equal(g.state.score, 100 + 100 + 200);
+  assert.equal(E.multiFor(21), 8); assert.equal(E.multiFor(500), 8);
 });
-test('Fehlschuss beendet die Serie und kostet Energie, Punkte bleiben', () => {
-  const g = E.create(1);
-  for (let i = 0; i < 6; i++) shoot(g, [[0, 0]]);
-  const before = g.state.score, energy = g.state.energy;
-  for (const [x, why] of [[150, 'vorbei'], [46, 'rahmen']]) {
-    const miss = shoot(g, [[0, x]]).find((e) => e.type === 'miss');
-    assert.equal(miss.why, why); assert.equal(g.state.streak, 0); assert.equal(g.state.multi, 1);
+test('jeder Fehlschuss beendet die Serie: Netz, Pfosten, vorbei', () => {
+  for (const [x, y, why] of [[1.5, 1, 'netz'], [2.1, 1, 'pfosten'], [0, 2.32, 'pfosten'], [3, 1, 'vorbei'], [0, 3, 'vorbei']]) {
+    const g = E.create(1); shoot(g, 0, 1); const before = g.state.score;
+    const miss = shoot(g, x, y).find((e) => e.type === 'miss');
+    assert.equal(miss.why, why); assert.equal(miss.lost, 1); assert.equal(g.state.streak, 0); assert.equal(g.state.multi, 1); assert.equal(g.state.score, before);
   }
-  assert.equal(g.state.score, before); assert.ok(g.state.energy < energy - 2 * R.energyMiss);
 });
-test('zwei Tore in einem Schuss: das zweite zählt doppelt', () => {
-  const g = E.create(1);
-  shoot(g, [[0, 30], [1, 30]]); assert.equal(g.state.score, 300);
+test('Hindernis hält den geraden Ball, der angeschnittene kommt vorbei und gibt Bonus', () => {
+  const blocks = [block('guard', 0, 4.6)], g = E.create(1);
+  assert.equal(shoot(g, 0, 1, { blocks }).find((e) => e.type === 'miss').why, 'guard');
+  const hit = shoot(g, 0, 1, { blocks, bend: 1 }).find((e) => e.type === 'hit');
+  assert.ok(hit.curl); assert.equal(hit.points, 200 + R.curlBonus);
 });
-test('ein Treffer hält die Serie, auch wenn danach ein Rahmen im Weg ist', () => {
-  const g = E.create(1);
-  const out = shoot(g, [[0, 0], [1, 46]]);
-  assert.ok(!out.some((e) => e.type === 'miss')); assert.equal(g.state.streak, 1);
+test('jedes Rauschmittel wirkt und kostet Körper, Wasser gibt ihn zurück', () => {
+  for (const kind of E.SUBSTANCES) { const g = E.create(1); shoot(g, 0, 1, { targets: [target(kind, 0, 1)] }); assert.ok(g.state.fx[kind] > 0); assert.ok(g.state.body < 100); }
+  const g = E.create(1); g.state.targets = [target('water', 0, 1)]; g.state.blocks = []; g.state.body = 40; g.shoot(0, 1, 0, 0.6); while (g.state.shot) g.step(1 / 120);
+  assert.ok(g.state.body > 60);
 });
-test('ohne Treffer endet jede Runde', () => {
-  const g = E.create(1); while (!g.state.over && g.state.time < 60) g.step(1 / 120);
-  assert.ok(g.state.over && g.state.time > 15 && g.state.time < 30);
+test('Mischen belastet stärker als eine Substanz', () => {
+  const cost = (mix) => { const g = E.create(1); g.state.targets = [target('shot', 0, 1)]; g.state.blocks = []; if (mix) g.state.fx.pill = g.state.fx.coke = 0.6; g.shoot(0, 1, 0, 0.6); let b = 100; while (g.state.shot) { b = g.state.body; g.step(1 / 120); } return b - g.state.body; };
+  assert.ok(cost(true) > cost(false) * 1.2);
 });
-test('gleiche Tagesnummer, gleiche Runde', () => {
-  const a = play(E.seedFrom('torrausch 2030-01-01'), 0.05, 0.3), b = play(E.seedFrom('torrausch 2030-01-01'), 0.05, 0.3);
-  assert.deepEqual([a.score, a.time], [b.score, b.time]);
+test('Line ziehen: Bonus nur, wenn sie ganz durchgezogen ist; die Uhr steht so lange', () => {
+  const g = E.create(1); shoot(g, 0, 1, { targets: [target('coke', 0, 1)] }); const s = g.state, high = s.high, score = s.score;
+  assert.ok(s.pull); g.step(0.5); assert.equal(s.high, high); g.pull(0.6); assert.equal(s.score, score);
+  g.pull(1); assert.equal(s.score, score + R.pullBonus); assert.equal(s.pull, null);
 });
+test('beide Enden: nüchtern ohne Treffer, Absturz ohne Körper', () => {
+  const a = E.create(1); while (!a.state.over && a.state.time < 60) a.step(1 / 120); assert.equal(a.state.end, 'nuechtern'); assert.ok(a.state.time > 12);
+  const b = E.create(1); b.state.body = -1; b.step(1 / 120); assert.equal(b.state.end, 'absturz');
+});
+test('jede Aufstellung ist lösbar', () => {
+  for (let seed = 1; seed < 30; seed++) for (let n = 0; n < 80; n++) {
+    const { targets, blocks } = E.setup(seed, n); assert.ok(targets.length); for (const o of targets.concat(blocks)) E.place(o, 3);
+    const free = targets.some((t) => [0, 0.8, -0.8, 1.5, -1.5].some((bend) => !blocks.some((b) => E.blocked({ ax: t.x, ay: t.y, bend, arc: 0.2 }, b.z / E.GOAL.dist, b))));
+    assert.ok(free, `Startwert ${seed}, Aufstellung ${n}`);
+  }
+});
+test('gleicher Tag, gleiche Nacht', () => { const s = E.seedFrom('torrausch 2030-01-01'); assert.deepEqual(E.setup(s, 17), E.setup(s, 17)); assert.equal(play(s, 0.1, 0.6, 1).score, play(s, 0.1, 0.6, 1).score); });
 test('wer besser zielt, hält länger durch', () => {
-  const mid = (err, wait) => { const t = []; for (let i = 1; i <= 25; i++) t.push(play(i, err, wait).time); return t.sort((x, y) => x - y)[12]; };
-  const beginner = mid(0.13, 0.8), good = mid(0.055, 0.3), top = mid(0.03, 0.15);
+  const mid = (...a) => { const t = []; for (let i = 1; i <= 25; i++) t.push(play(i, ...a).time); return t.sort((x, y) => x - y)[12]; };
+  const beginner = mid(0.3, 1.1, 0), good = mid(0.13, 0.6, 1), top = mid(0.07, 0.45, 1);
   assert.ok(beginner > 30 && beginner < good && good < top && top < 300, [beginner, good, top].join(' / '));
 });
