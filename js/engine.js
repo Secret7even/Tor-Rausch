@@ -90,7 +90,7 @@
   function create(seed) {
     const s = {
       time: 0, clock: 0, tempo: 1, hour: 1, score: 0, streak: 0, bestStreak: 0, multi: 1, shots: 0, hits: 0, bulls: 0, misses: 0,
-      high: RULES.highStart, body: 100, over: false, end: '', crash: 0, pull: null, shot: null, ball: { x: 0, y: BALL, z: 0 },
+      high: RULES.highStart, body: 100, over: false, end: '', crash: 0, pull: null, pulls: 0, shot: null, ball: { x: 0, y: BALL, z: 0 },
       fx: { shot: 0, pill: 0, coke: 0, joint: 0, speed: 0 }, taken: { shot: 0, pill: 0, coke: 0, joint: 0, speed: 0, water: 0 },
       targets: [], blocks: [], round: 0, wait: 0,
     };
@@ -101,11 +101,10 @@
     /* aim = Punkt auf der Torebene, bend = Seitenschnitt in Metern, power 0..1 */
     function shoot(x, y, bend, power) {
       if (s.over || s.shot || s.wait > 0 || s.pull) return false;
-      const drunk = s.fx.shot * 0.3;       // Alkohol: der Fuß macht nicht ganz, was der Kopf will
       const pw = clamp(power, 0, 1);
       s.shots++;
       s.shot = {
-        u: 0, ax: clamp(x + Math.sin(s.time * 1.9) * drunk, -5, 5), ay: clamp(y + Math.cos(s.time * 1.4) * drunk * 0.5, BALL, 5), bend: clamp(bend, -1.6, 1.6),
+        u: 0, ax: clamp(x, -5, 5), ay: clamp(y, BALL, 5), bend: clamp(bend, -1.6, 1.6),
         arc: 0.42 - 0.27 * pw, secs: (0.86 - 0.32 * pw) * (1 - 0.2 * s.fx.coke), done: false,
       };
       return true;
@@ -133,14 +132,15 @@
       out.push({ type: 'hit', kind: t.kind, points, bull, curl, mix: mix + 1, x: t.x, y: t.y, r: t.r, id: t.id, streak: s.streak, multiUp: s.multi > before });
       s.shot = null; s.wait = 0.55; s.round++;
       const h = hourFor(s.hits); if (h > s.hour) { s.hour = h; out.push({ type: 'hour', hour: h, name: clockFor(h) }); }
-      if (t.kind === 'coke' && s.body > 0) s.pull = { left: RULES.pullSecs, done: 0 };
+      // Form der Line: erst gerade, später Bogen, Welle und Zickzack
+      if ((t.kind === 'coke' || t.kind === 'speed') && s.body > 0) s.pull = { kind: t.kind, shape: Math.min(3, s.hour - 1, s.pulls % 4), left: RULES.pullSecs, done: 0 };
       s.targets = s.targets.filter((o) => o !== t);
     }
     // Line nachziehen: done läuft von 0 bis 1 und wird von der Oberfläche gemeldet
     function pull(done) {
       const out = []; if (!s.pull) return out;
       s.pull.done = Math.max(s.pull.done, done);
-      if (s.pull.done >= 1) { out.push({ type: 'pull', points: add(RULES.pullBonus) }); s.fx.coke = 1; s.high = Math.min(100, s.high + 8); s.pull = null; }
+      if (s.pull.done >= 1) { out.push({ type: 'pull', kind: s.pull.kind, points: add(RULES.pullBonus) }); s.fx[s.pull.kind] = 1; s.pulls++; s.high = Math.min(100, s.high + 8); s.pull = null; }
       return out;
     }
 
@@ -174,6 +174,8 @@
       s.high -= (RULES.decayBase + RULES.decayPerHour * (s.hour - 1)) * (1 + 0.5 * s.crash) * dt;
       s.body = Math.min(100, s.body + RULES.bodyRest * dt);
       for (const o of s.targets.concat(s.blocks)) place(o, s.clock);
+      // Alkohol: die Ziele schaukeln sichtbar
+      if (f.shot) for (const o of s.targets) o.x = clamp(o.x + Math.sin(s.time * 1.9 + o.id) * 0.24 * f.shot, -GOAL.half + o.r, GOAL.half - o.r);
       if (s.shot) fly(dt, out);
       else if (s.wait > 0) { s.wait -= dt; if (s.wait <= 0) { s.ball = { x: 0, y: BALL, z: 0 }; arrange(); } }
       if (s.body <= 0 || (s.high <= 0 && !s.shot)) { s.end = s.body <= 0 ? 'absturz' : 'nuechtern'; s.body = Math.max(0, s.body); s.high = Math.max(0, s.high); s.pull = null; s.over = true; out.push({ type: 'over', end: s.end }); }

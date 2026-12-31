@@ -1,7 +1,7 @@
 # TORRAUSCH – Wie lang geht dein Rausch?
 
 Arcade-Spiel **ab 18** für Handy und Desktop. Ein Tor steht im Techno-Club, im Tor hängen Ziele, du wischst den Ball darauf.
-Jedes Ziel ist ein Rauschmittel und verändert Bild, Ton und Steuerung. Irgendwann ist die Nacht vorbei: nüchtern oder Absturz.
+Jedes Ziel ist ein Rauschmittel und verändert Licht, Ton und Spielablauf. Irgendwann ist die Nacht vorbei: nüchtern oder Absturz.
 
 Das Spiel ist Fiktion. Es nennt keine Mengen, Mischungen oder Bezugswege, zeigt Folgen und nennt Hilfsangebote. Vor dem Start
 steht eine Altersabfrage; sie ist eine Selbstauskunft, keine echte Prüfung.
@@ -16,7 +16,7 @@ steht eine Altersabfrage; sie ist eine Selbstauskunft, keine echte Prüfung.
 | Vom Ball zum Ziel wischen | Pfeile zielen, Leertaste schießt | Der Ball fliegt dorthin, wo du loslässt |
 | Im Bogen wischen | A / D | Anschneiden, am Hindernis vorbei |
 | Schnell wischen | – | Flacher und härter |
-| Line entlangwischen | Pfeil rechts | Bonus nach einem Kokain-Treffer |
+| Line entlangwischen | Pfeil rechts | Bonus nach Kokain und Speed, später mit Kurven |
 
 ## Regeln
 
@@ -39,5 +39,5 @@ Alle Werte stehen in `RULES` und `KINDS` in `js/engine.js`; die Regelseite im Sp
 
 ## Dateien
 
-`js/engine.js` Spiellogik ohne DOM · `js/stage.js` 3D-Welt und Rausch-Filter · `js/sound.js` erzeugter Techno · `js/store.js` Spielstand,
+`js/engine.js` Spiellogik ohne DOM · `js/stage.js` 3D-Welt und Lichtstimmung · `js/sound.js` erzeugter Techno · `js/store.js` Spielstand,
 Shop, Ranglisten · `js/main.js` Schleife, Wischen, Bildschirme · `js/vendor/three.js` three.js 0.170 (MIT) · `fonts/` Anton und Outfit (SIL OFL)

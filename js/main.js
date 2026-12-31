@@ -9,7 +9,7 @@
 
   const over = $('over'), c = over.getContext('2d');
   let W = 1, H = 1, mode = 'menu', game = null, day = '', curls = 0, ramp = 0, acc = 0, last = 0, t = 0, beat = 0, endT = 0, ready = false;
-  let swipe = null, ghost = null, aim = null, pullAt = 0, pullX = 0;
+  let swipe = null, ghost = null, aim = null, pullAt = 0, pullX = 0, slowT = 0, dust = [];
   const playing = () => mode === 'play' || mode === 'paused' || mode === 'end';
 
   function resize() { W = innerWidth; H = innerHeight; const d = Math.min(2, devicePixelRatio || 1); over.width = W * d; over.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); if (ready) ST.resize(); }
@@ -91,7 +91,9 @@
 
   /* Line ziehen: der Finger muss vorne ansetzen und auf der Spur bleiben */
   const lineBox = () => { const w = Math.min(W * 0.8, 520); return { x: (W - w) / 2, y: H * 0.7, w, slope: -0.1 }; };
-  function drag(p) { const s = game && game.state; if (!s || !s.pull) return; const b = lineBox(), u = (p.x - b.x) / b.w, y = b.y + (u - 0.5) * b.w * b.slope; if (Math.abs(p.y - y) < 70 && u > pullX - 0.05 && u < pullX + 0.3) { pullX = Math.max(pullX, Math.min(1, u)); pullAt = t; SND.pull(true); tell(game.pull(pullX > 0.96 ? 1 : pullX)); } }
+  // Verlauf der Line: gerade, Bogen, Welle, Zickzack (in Punkten quer zur Spur)
+  const bow = (shape, u) => [0, -34 * Math.sin(u * Math.PI), 28 * Math.sin(u * Math.PI * 2), 24 * (Math.abs(((u * 4 + 0.5) % 2) - 1) * 2 - 1)][shape || 0];
+  function drag(p) { const s = game && game.state; if (!s || !s.pull) return; const b = lineBox(), u = (p.x - b.x) / b.w, y = b.y + (u - 0.5) * b.w * b.slope + bow(s.pull.shape, u); if (Math.abs(p.y - y) < 58 && u > pullX - 0.05 && u < pullX + 0.3) { pullX = Math.max(pullX, Math.min(1, u)); pullAt = t; SND.pull(true); for (let i = 0; i < 3; i++) dust.push({ x: p.x, y: p.y, vx: (Math.random() - 0.3) * 150, vy: -40 - Math.random() * 150, t: 0.5 }); tell(game.pull(pullX > 0.96 ? 1 : pullX)); } }
 
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && !e.target.matches('input')) { if (mode === 'play') pause(); else if (mode === 'paused') resume(); else if (mode === 'menu' && $('menu').hidden) go('menu'); return; }
@@ -110,13 +112,14 @@
     for (const e of list) {
       const s = game.state; ST.event(e);
       if (e.type === 'hit') {
+        slowT = e.bull ? 0.5 : 0.3;
         const q = ST.toScreen(e.x, e.y + 0.45, -E.GOAL.dist), notes = []; if (e.bull) notes.push('Volltreffer'); if (e.curl) { notes.push('Angeschnitten'); curls++; } if (e.mix > 2) notes.push('Mischkonsum: Körper leidet');
         pop('+' + fmt(e.points), [E.KINDS[e.kind].name].concat(notes).join(' · '), q.x, q.y); SND.play(e.kind);
         if (e.multiUp) pop('×' + s.multi, '', W / 2, H * 0.68, 'big');
         if (s.hits === 1 && S.data.runs < 3) $('hint').textContent = 'Jedes Ziel wirkt. Wasser hilft dem Körper'; if (s.hits === 3) $('hint').textContent = '';
         if (s.pull) { pullX = 0; pullAt = t; }
       } else if (e.type === 'miss') { const q = ST.toScreen(e.x, Math.max(0.4, e.y), -e.z); pop(WHY[e.why], e.lost > 1 ? 'Serie von ' + e.lost + ' ist vorbei' : '', q.x, Math.max(150, q.y - 30)); SND.play(E_SOUND[e.why]); if (S.data.buzz && navigator.vibrate) try { navigator.vibrate([25, 40, 25]); } catch (x) { /* egal */ } }
-      else if (e.type === 'pull') { pop('+' + fmt(e.points), 'Durchgezogen', W / 2, H * 0.6); SND.pull(false); SND.play('mark'); }
+      else if (e.type === 'pull') { pop('+' + fmt(e.points), 'Durchgezogen', W / 2, H * 0.6, 'big'); slowT = 0.5; SND.pull(false); SND.play('mark'); }
       else if (e.type === 'hour') { pop(e.name, '', W / 2, H * 0.55, 'big'); SND.play('hour'); }
       else if (e.type === 'crash') pop('Runterkommen', 'Der Rausch fällt schneller', W / 2, H * 0.62);
       else if (e.type === 'over') finish(false);
@@ -131,14 +134,15 @@
     c.clearRect(0, 0, W, H); const s = game && game.state; if (!s || mode === 'end') return;
     if (s.pull) {
       const b = lineBox(), h = Math.min(H * 0.3, 210); if (t - pullAt > 0.12) SND.pull(false);
-      c.save(); c.fillStyle = 'rgba(0,0,0,.62)'; c.fillRect(0, 0, W, H); c.translate(W / 2, b.y); c.rotate(Math.atan(b.slope));
+      c.save(); c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, 0, W, H); c.translate(W / 2, b.y); c.rotate(Math.atan(b.slope));
       const w = b.w + 34, g = c.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); g.addColorStop(0, '#0d0f13'); g.addColorStop(0.42, '#2b3039'); g.addColorStop(0.5, '#59616e'); g.addColorStop(0.58, '#23272f'); g.addColorStop(1, '#0a0b0e');
       c.shadowColor = '#000'; c.shadowBlur = 40; c.fillStyle = g; c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, 8); c.fill(); c.shadowBlur = 0; c.strokeStyle = 'rgba(230,238,255,.6)'; c.lineWidth = 2; c.stroke();
-      for (const [u, y, r, v] of grains) if (u > pullX) { c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect((u - 0.5) * b.w + 2, y + 3, r, r); } 
-      for (const [u, y, r, v] of grains) { const gone = u < pullX; if (gone && r > 0.52) continue; c.fillStyle = `rgba(${v},${v},${Math.min(255, v + 6)},${gone ? 0.35 : 1})`; c.beginPath(); c.arc((u - 0.5) * b.w, y * (gone ? 1.3 : 1), r * 1.5, 0, 7); c.fill(); }
+      for (const [u, y, r, v] of grains) if (u > pullX) { c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect((u - 0.5) * b.w + 2, y + bow(s.pull.shape, u) + 3, r, r); } 
+      for (const [u, y, r, v] of grains) { const gone = u < pullX; if (gone && r > 0.52) continue; c.fillStyle = s.pull.kind === 'speed' ? `rgba(${v},${v - 14},${v - 62},${gone ? 0.35 : 1})` : `rgba(${v},${v},${Math.min(255, v + 6)},${gone ? 0.35 : 1})`; c.beginPath(); c.arc((u - 0.5) * b.w, y * (gone ? 1.3 : 1) + bow(s.pull.shape, u), r * 1.5, 0, 7); c.fill(); }
       // gerolltes Papier an der Fingerspitze
-      const x = (pullX - 0.5) * b.w; c.translate(x, -2); c.rotate(-0.95); const p = c.createLinearGradient(0, -11, 0, 11); p.addColorStop(0, '#8b8371'); p.addColorStop(0.35, '#f2ead6'); p.addColorStop(1, '#6e6757'); c.fillStyle = p; c.beginPath(); c.roundRect(0, -11, 150, 22, 3); c.fill(); c.strokeStyle = 'rgba(90,60,110,.45)'; c.lineWidth = 1.5; for (let i = 14; i < 145; i += 12) { c.beginPath(); c.moveTo(i, -11); c.lineTo(i + 9, 11); c.stroke(); } c.fillStyle = '#1c1a16'; c.beginPath(); c.ellipse(1, 0, 4, 10, 0, 0, 7); c.fill(); c.restore();
-      c.fillStyle = '#fff'; c.font = '30px Anton, Impact, sans-serif'; c.textAlign = 'center'; c.fillText('Zieh die Line entlang', W / 2, b.y - h / 2 - 48); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(b.x, b.y - h / 2 - 32, b.w, 5); c.fillStyle = '#fff'; c.fillRect(b.x, b.y - h / 2 - 32, b.w * Math.max(0, s.pull.left / R.pullSecs), 5); return;
+      const x = (pullX - 0.5) * b.w; c.globalCompositeOperation = 'lighter'; const gl = c.createRadialGradient(x, bow(s.pull.shape, pullX), 0, x, bow(s.pull.shape, pullX), 90); gl.addColorStop(0, 'rgba(190,215,255,.5)'); gl.addColorStop(1, 'rgba(190,215,255,0)'); c.fillStyle = gl; c.fillRect(-w / 2, -h / 2, w, h); c.globalCompositeOperation = 'source-over'; c.translate(x, -2 + bow(s.pull.shape, pullX)); c.rotate(-0.95); const p = c.createLinearGradient(0, -11, 0, 11); p.addColorStop(0, '#8b8371'); p.addColorStop(0.35, '#f2ead6'); p.addColorStop(1, '#6e6757'); c.fillStyle = p; c.beginPath(); c.roundRect(0, -11, 150, 22, 3); c.fill(); c.strokeStyle = 'rgba(90,60,110,.45)'; c.lineWidth = 1.5; for (let i = 14; i < 145; i += 12) { c.beginPath(); c.moveTo(i, -11); c.lineTo(i + 9, 11); c.stroke(); } c.fillStyle = '#1c1a16'; c.beginPath(); c.ellipse(1, 0, 4, 10, 0, 0, 7); c.fill(); c.restore();
+      c.fillStyle = '#fff'; c.font = '30px Anton, Impact, sans-serif'; c.textAlign = 'center'; for (const q of dust) { q.t -= dt; q.x += q.vx * dt; q.y += q.vy * dt; c.globalAlpha = Math.max(0, q.t * 2); c.beginPath(); c.arc(q.x, q.y, 1.8, 0, 7); c.fill(); } dust = dust.filter((q) => q.t > 0); c.globalAlpha = 1;
+      c.fillText('Zieh die Line entlang', W / 2, b.y - h / 2 - 48); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(b.x, b.y - h / 2 - 32, b.w, 5); c.fillStyle = '#fff'; c.fillRect(b.x, b.y - h / 2 - 32, b.w * Math.max(0, s.pull.left / R.pullSecs), 5); return;
     }
     if (swipe && swipe.pull) swipe = null;
     const trace = swipe ? swipe.p : ghost && ghost.p; if (ghost) { ghost.t -= dt; if (ghost.t <= 0) ghost = null; }
@@ -149,9 +153,9 @@
 
   function frame(now) {
     requestAnimationFrame(frame); const raw = now - last, dt = Math.min(0.05, raw / 1000 || 0); last = now; if (mode === 'paused') { return; }
-    t += dt; const s = game && game.state, bpm = s ? Math.min(150, 122 + s.hour * 3) * (1 + (s.tempo - 1) * 0.35) : 122; beat += dt * bpm / 60;
+    t += dt; const s = game && game.state; slowT = Math.max(0, slowT - dt); const bpm = s ? Math.min(150, 122 + s.hour * 3) * (1 + (s.tempo - 1) * 0.35) : 122; beat += dt * bpm / 60;
     if (mode === 'play') {
-      ramp = Math.min(1, ramp + dt * 1.6); acc += dt * ramp; while (acc >= 1 / 120 && mode === 'play') { acc -= 1 / 120; tell(game.step(1 / 120)); }
+      ramp = Math.min(1, ramp + dt * 1.6); acc += dt * ramp * (slowT > 0 && !S.data.calm ? 0.3 : 1); while (acc >= 1 / 120 && mode === 'play') { acc -= 1 / 120; tell(game.step(1 / 120)); }
       hud(); if (mode === 'play') SND.music(beat, bpm, s.hour, s);
     }
     if (mode === 'end') endT += dt;
@@ -202,14 +206,14 @@
   $('join').addEventListener('submit', async (e) => { e.preventDefault(); const name = $('nick').value.trim().slice(0, 16); if (!name) { $('nick').focus(); return; } S.data.nick = name; S.save(); try { await S.submit(); await drawBoard(); } catch (x) { $('boardnote').textContent = 'Eintragen hat nicht geklappt. Vielleicht darfst du hier nur zuschauen.'; } });
 
   /* ---------- Regeln: Zahlen kommen direkt aus der Spiellogik ---------- */
-  const EFFECT = { shot: 'Bild doppelt, Schüsse driften', pill: 'Ziele wirken größer, alles leuchtet nach', coke: 'Tunnelblick, Bälle schneller', joint: 'Alles läuft langsamer und dumpf', speed: 'Alles läuft schneller, Bild zittert', water: 'Gibt dem Körper ' + R.bodyWater + ' zurück' };
+  const EFFECT = { shot: 'Ziele schaukeln', pill: 'Ziele werden größer', coke: 'Bälle fliegen schneller, danach die Line', joint: 'Alles läuft langsamer', speed: 'Alles läuft schneller, danach die Line', water: 'Gibt dem Körper ' + R.bodyWater + ' zurück' };
   function drawRules() {
     $('kinds').replaceChildren(...Object.keys(E.KINDS).flatMap((k) => { const dt = el('dt'); dt.append(el('strong', '', E.KINDS[k].name), ': ' + EFFECT[k]); return [dt, el('dd', '', String(E.KINDS[k].points))]; }));
     $('points').replaceChildren(...[['Volltreffer in die Mitte', 'mal 2'], ['Am Hindernis vorbei angeschnitten', '+' + R.curlBonus], ['Line durchgezogen', '+' + R.pullBonus]].flatMap(([a, b]) => [el('dt', '', a), el('dd', '', b)]));
     $('multis').replaceChildren(...Array.from({ length: R.maxMulti }, (_, i) => { const d = el('div'), b = el('i', '', '×' + (i + 1)); b.style.height = 28 + i * 11 + 'px'; d.append(b, el('span', '', String(i * R.streakPerMulti))); return d; }));
     $('multitext').textContent = 'Unten steht die nötige Serie. Alle ' + R.streakPerMulti + ' Treffer steigt der Multiplikator und über dem Tor geht ein Strahler mehr an. Ein Fehlschuss beendet die Serie: zurück auf ×1.';
     $('energytext').textContent = 'Der Rausch fällt ständig. Ist er weg, bist du nüchtern und das Licht geht an. Jedes Mittel kostet dafür Körper, mehrere gleichzeitig noch mehr. Ist der Körper leer, kommt der Absturz. Nach Kokain und Speed fällt der Rausch eine Weile schneller. Alle ' + R.hitsPerHour + ' Treffer vergeht eine Stunde: kleinere, bewegte Ziele und mehr Hindernisse.';
-    $('toggles').replaceChildren(...[['sound', 'Ton'], ['buzz', 'Vibration'], ['calm', 'Ruhiges Bild ohne Verzerrung']].map(([key, name]) => { const b = el('button'), paint = () => { b.setAttribute('aria-pressed', S.data[key]); b.replaceChildren(el('span', '', name), el('span', '', S.data[key] ? 'An' : 'Aus')); }; b.onclick = () => { S.data[key] = !S.data[key]; S.save(); paint(); if (key === 'sound') { if (S.data.sound) { SND.wake(); SND.play('mark'); } else SND.stop(); } }; paint(); return b; }));
+    $('toggles').replaceChildren(...[['sound', 'Ton'], ['buzz', 'Vibration'], ['calm', 'Weniger Lichteffekte']].map(([key, name]) => { const b = el('button'), paint = () => { b.setAttribute('aria-pressed', S.data[key]); b.replaceChildren(el('span', '', name), el('span', '', S.data[key] ? 'An' : 'Aus')); }; b.onclick = () => { S.data[key] = !S.data[key]; S.save(); paint(); if (key === 'sound') { if (S.data.sound) { SND.wake(); SND.play('mark'); } else SND.stop(); } }; paint(); return b; }));
   }
 
   document.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => go(b.dataset.go); });
