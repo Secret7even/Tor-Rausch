@@ -39,5 +39,5 @@ Alle Werte stehen in `RULES` und `KINDS` in `js/engine.js`; die Regelseite im Sp
 
 ## Dateien
 
-`js/engine.js` Spiellogik ohne DOM · `js/stage.js` 3D-Welt und Lichtstimmung · `js/motifs.js` Schattenbilder auf der Leinwand (wechseln stündlich) · `js/sound.js` erzeugter Techno · `js/store.js` Spielstand,
+`js/engine.js` Spiellogik ohne DOM · `js/stage.js` 3D-Welt und Lichtstimmung · `js/motifs.js` Schattenbilder auf der Leinwand (14 Motive, Wechsel alle 3 Treffer) · `js/sound.js` erzeugter Techno · `js/store.js` Spielstand,
 Shop, Ranglisten · `js/main.js` Schleife, Wischen, Bildschirme · `js/vendor/three.js` three.js 0.170 (MIT) · `fonts/` Anton und Outfit (SIL OFL)

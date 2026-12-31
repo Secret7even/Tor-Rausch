@@ -16,7 +16,7 @@
     { id: 'gold', name: 'Goldrand', text: 'Zu teuer für diesen Laden.', price: 420, base: '#c99a3a', patch: '#1a1408', rough: 0.22, metal: 1 },
   ];
 
-  let screen, motif = -1, fade = 0, pool, R, scene, cam, env, ballMesh, ballMirror, floor, netMesh, frameMat, lampMats = [], crowd = [], beams = [], lasers = [], wall, L1, L2, amb;
+  let order = root.TR_MOTIFS.MOTIFS.map((_, i) => i), at = 0, night = null, screen, motif = -1, fade = 0, pool, R, scene, cam, env, ballMesh, ballMirror, floor, netMesh, frameMat, lampMats = [], crowd = [], beams = [], lasers = [], wall, L1, L2, amb;
   let world, mirror, props = new Map(), bodies = new Map(), shards = [], shardMesh, look = {}, W = 1, H = 1, ratio = 1, slow = 0, netKick = null, spin = 0;
   let rtScene, rtA, rtB, quad, quadCam, matBlur, matOut, beat = 0, mood = new T.Color('#ff2f45'), force = 0;
   const tmp = () => new T.Vector3();
@@ -188,7 +188,7 @@
       for (const x of [-150, 104]) { c.fillStyle = '#000'; c.fillRect(w / 2 + x, h * 0.42, 46, h * 0.56); c.fillStyle = '#151515'; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(w / 2 + x + 23, h * 0.5 + k * 40, 15, 0, TAU); c.fill(); } }
     }) }), 0, 4.6, -23); scene.add(wall); const wm = mesh(wall.geometry, wall.material, 0, 4.6, -23); mirror.add(wm);
 
-    // Leinwand über der Menge: wechselt mit jeder Stunde das Schattenbild
+    // Leinwand über der Menge: wechselt alle drei Treffer das Schattenbild
     screen = mesh(new T.PlaneGeometry(8.4, 4.88), new T.MeshBasicMaterial({ fog: false }), 0, 5.75, -20.6); scene.add(screen, mesh(new T.BoxGeometry(8.7, 5.18, 0.1), new T.MeshBasicMaterial({ color: '#050506', fog: false }), 0, 5.75, -20.7));
     const ray = tex(128, 256, (c) => {   // Lichtkegel: oben schmal, unten breit, an allen Rändern weich
       const im = c.createImageData(128, 256);
@@ -293,7 +293,9 @@
     const col = look.s; frameMat.color.copy(mood).multiplyScalar(2.4 + beat * 0.8 + kick * 4); pool.material.color.copy(mood); pool.material.opacity = 0.26 + 0.05 * beat + 0.35 * kick; L2.color.copy(mood); L2.intensity = 60 + kick * 160; lasers.forEach((q) => q.children[0].material.color.copy(mood)); beams.forEach((q, i) => q.children.forEach((m) => m.material.color.copy(i % 2 ? mood : lazy('b' + col.id, () => new T.Color(col.b))))); const lit = s ? s.multi : 3; lampMats.forEach((m, i) => m.color.set(i < lit ? col.b : '#16161a').multiplyScalar(i < lit ? 3 : 1));
     wall.material.color.copy(mood).multiplyScalar(0.16 + 0.08 * beat + 0.3 * kick);
 
-    const MO = root.TR_MOTIFS.MOTIFS, next = (s ? s.hour - 1 : Math.floor(t / 7)) % MO.length;
+    const MO = root.TR_MOTIFS.MOTIFS;
+    if (s !== night) { night = s; if (s) { const now = order[at]; order = order.slice(); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } if (order[0] === now) order.push(order.shift()); } }   // jede Nacht neu gemischt
+    at = (s ? Math.floor(s.hits / 3) : Math.floor(t / 6)) % MO.length; const next = order[at];
     if (next !== motif) { fade -= dt * 3; if (fade <= 0) { fade = 0; motif = next; screen.material.map = lazy('motif' + next, () => { const x = new T.CanvasTexture(root.TR_MOTIFS.paint(document.createElement('canvas'), MO[next])); x.colorSpace = T.SRGBColorSpace; return x; }); screen.material.needsUpdate = true; } } else fade = Math.min(1, fade + dt * 1.6);
     const light = MO[motif] && MO[motif].light; screen.material.color.copy(light ? lazy('m' + light, () => new T.Color(light)) : mood).lerp(lazy('white', () => new T.Color('#fff')), 0.12).multiplyScalar(fade * (0.9 + 0.08 * beat + 0.5 * kick));
 
