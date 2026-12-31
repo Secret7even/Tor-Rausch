@@ -1,12 +1,12 @@
 # TORRAUSCH – Wie lang geht dein Rausch?
 
-Arcade-Spiel **ab 18** für Handy und Desktop. Ein Tor steht im Techno-Club, im Tor hängen Ziele, du wischst den Ball darauf.
+Arcade-Spiel **ab 18** für Handy und Desktop. Ein Tor steht mitten in der Nacht – im Club, im Hinterhof, in der U-Bahn, auf dem Dach –, im Tor hängen Ziele, du wischst den Ball darauf.
 Jedes Ziel ist ein Rauschmittel und verändert Licht, Ton und Spielablauf. Irgendwann ist die Nacht vorbei: nüchtern oder Absturz.
 
 Das Spiel ist Fiktion. Es nennt keine Mengen, Mischungen oder Bezugswege, zeigt Folgen und nennt Hilfsangebote. Vor dem Start
 steht eine Altersabfrage; sie ist eine Selbstauskunft, keine echte Prüfung.
 
-**Starten:** `index.html` im Browser öffnen (WebGL nötig). Kein Build, keine externen Dienste.
+**Starten:** `index.html` im Browser öffnen. Kein Build, keine externen Dienste.
 **Tests:** `node --test test/engine.test.js`
 
 ## Steuerung
@@ -32,12 +32,12 @@ Alle Werte stehen in `RULES` und `KINDS` in `js/engine.js`; die Regelseite im Sp
 ## Progression und Ranglisten
 
 - Garderobenmarken gibt es nur fürs Spielen; dazu 8 einmalige Aufgaben. Kein Echtgeld.
-- Shop: 4 Bälle, 4 Clubs, 3 Musikrichtungen. Reine Optik und Musik.
+- Shop: 4 Bälle, 4 Outfits, 3 Musikrichtungen. Reine Optik und Musik.
 - „Nacht des Tages“: An einem Datum bekommen alle dieselben Aufstellungen.
 - Ohne Server gibt es „Meine Top 10“ im Browser. Als Claude-Artifact kommen gemeinsame Listen dazu (`js/store.js`).
   Die Punkte meldet der Browser selbst; ein Wettbewerb mit Preisen bräuchte einen Server, der nachrechnet.
 
 ## Dateien
 
-`js/engine.js` Spiellogik ohne DOM · `js/stage.js` 3D-Welt und Lichtstimmung · `js/motifs.js` Schattenbilder auf der Leinwand (14 Motive, Wechsel alle 3 Treffer) · `js/sound.js` erzeugter Techno · `js/store.js` Spielstand,
-Shop, Ranglisten · `js/main.js` Schleife, Wischen, Bildschirme · `js/vendor/three.js` three.js 0.170 (MIT) · `fonts/` Anton und Outfit (SIL OFL)
+`js/engine.js` Spiellogik ohne DOM · `js/world.js` gemalte Orte (8, Wechsel alle 3 Treffer), Figuren, Ziele, Ball · `js/stage.js` setzt das Bild zusammen und bewegt es · `js/sound.js` erzeugter Techno · `js/store.js` Spielstand,
+Shop, Ranglisten · `js/main.js` Schleife, Wischen, Bildschirme · `fonts/` Anton und Outfit (SIL OFL)

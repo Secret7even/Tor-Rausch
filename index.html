@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>TORRAUSCH</title>
-<meta name="claude:search" content="Arcade-Spiel ab 18 in einem Techno-Club: Man wischt einen Ball auf Ziele in einem Tor, mit und ohne Hindernisse. Jedes Ziel ist ein Rauschmittel und verändert Licht, Ton und Tempo, bis die Nacht im Absturz endet. Klare dunkle 3D-Optik mit Serien, Multiplikator, Shop und Rangliste. Highscore-Spiel, Torschuss-Spiel, Wisch-Spiel.">
+<meta name="claude:search" content="Arcade-Spiel ab 18 an acht Orten einer langen Nacht: Man wischt einen Ball auf Ziele in einem Tor, mit und ohne Hindernisse. Jedes Ziel ist ein Rauschmittel und verändert Farben, Ton und Tempo, bis die Nacht im Absturz endet. Farbige, gemalte Comic-Optik mit Serien, Multiplikator, Shop und Rangliste. Highscore-Spiel, Torschuss-Spiel, Wisch-Spiel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#17111d">
 <meta name="description" content="TORRAUSCH – Wie lang geht dein Rausch? Arcade-Spiel ab 18.">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -29,7 +29,7 @@
 
 <main>
 <section id="gate" class="screen home" hidden>
-  <header><h1>TORRAUSCH</h1></header>
+  <header><h1 aria-label="TORRAUSCH">TOR<span>RAUSCH</span></h1></header>
   <div class="card">
     <h2 tabindex="-1">Ab 18 Jahren</h2>
     <p>Dieses Spiel zeigt Alkohol und illegale Drogen, Kontrollverlust und Zusammenbrüche. Es ist Fiktion, keine Empfehlung.</p>
@@ -40,7 +40,7 @@
 </section>
 
 <section id="menu" class="screen home" hidden>
-  <header><h1>TORRAUSCH</h1><p>Wie lang geht dein Rausch?</p></header>
+  <header><h1 aria-label="TORRAUSCH">TOR<span>RAUSCH</span></h1><p>Wie lang geht dein Rausch?</p></header>
   <nav>
     <p id="best"></p>
     <button id="play" class="go">Nacht starten</button>
@@ -111,9 +111,8 @@
 </section>
 </main>
 
-<script src="js/vendor/three.js"></script>
 <script src="js/engine.js"></script>
-<script src="js/motifs.js"></script>
+<script src="js/world.js"></script>
 <script src="js/stage.js"></script>
 <script src="js/store.js"></script>
 <script src="js/sound.js"></script>

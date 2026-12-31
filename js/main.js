@@ -9,7 +9,7 @@
 
   const over = $('over'), c = over.getContext('2d');
   let W = 1, H = 1, mode = 'menu', game = null, day = '', curls = 0, ramp = 0, acc = 0, last = 0, t = 0, beat = 0, endT = 0, ready = false;
-  let swipe = null, ghost = null, aim = null, pullAt = 0, pullX = 0, slowT = 0, dust = [];
+  let inked = true, swipe = null, ghost = null, aim = null, pullAt = 0, pullX = 0, slowT = 0, dust = [];
   const playing = () => mode === 'play' || mode === 'paused' || mode === 'end';
 
   function resize() { W = innerWidth; H = innerHeight; const d = Math.min(2, devicePixelRatio || 1); over.width = W * d; over.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); if (ready) ST.resize(); }
@@ -112,14 +112,14 @@
     for (const e of list) {
       const s = game.state; ST.event(e);
       if (e.type === 'hit') {
-        slowT = e.bull ? 0.5 : 0.3;
+        if (e.bull) slowT = 0.1;   // nur ein kurzer Haken, das Spiel bleibt im Fluss
         const q = ST.toScreen(e.x, e.y + 0.45, -E.GOAL.dist), notes = []; if (e.bull) notes.push('Volltreffer'); if (e.curl) { notes.push('Angeschnitten'); curls++; } if (e.mix > 2) notes.push('Mischkonsum: Körper leidet');
         pop('+' + fmt(e.points), [E.KINDS[e.kind].name].concat(notes).join(' · '), q.x, q.y); SND.play(e.kind);
         if (e.multiUp) pop('×' + s.multi, '', W / 2, H * 0.68, 'big');
         if (s.hits === 1 && S.data.runs < 3) $('hint').textContent = 'Jedes Ziel wirkt. Wasser hilft dem Körper'; if (s.hits === 3) $('hint').textContent = '';
         if (s.pull) { pullX = 0; pullAt = t; }
       } else if (e.type === 'miss') { const q = ST.toScreen(e.x, Math.max(0.4, e.y), -e.z); pop(WHY[e.why], e.lost > 1 ? 'Serie von ' + e.lost + ' ist vorbei' : '', q.x, Math.max(150, q.y - 30)); SND.play(E_SOUND[e.why]); if (S.data.buzz && navigator.vibrate) try { navigator.vibrate([25, 40, 25]); } catch (x) { /* egal */ } }
-      else if (e.type === 'pull') { pop('+' + fmt(e.points), 'Durchgezogen', W / 2, H * 0.6, 'big'); slowT = 0.5; SND.pull(false); SND.play('mark'); }
+      else if (e.type === 'pull') { pop('+' + fmt(e.points), 'Durchgezogen', W / 2, H * 0.6, 'big'); SND.pull(false); SND.play('mark'); }
       else if (e.type === 'hour') { pop(e.name, '', W / 2, H * 0.55, 'big'); SND.play('hour'); }
       else if (e.type === 'crash') pop('Runterkommen', 'Der Rausch fällt schneller', W / 2, H * 0.62);
       else if (e.type === 'over') finish(false);
@@ -131,10 +131,10 @@
   function ring(x, y, r, a) { c.globalAlpha = a; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); c.globalAlpha = 1; }
   const grains = Array.from({ length: 1500 }, () => [Math.random(), (Math.random() + Math.random() + Math.random() - 1.5) * 11, 0.4 + Math.random() * 1.3, 205 + Math.random() * 50 | 0]);
   function overlay(dt) {
-    c.clearRect(0, 0, W, H); const s = game && game.state; if (!s || mode === 'end') return;
+    const s = game && game.state, busy = !!(s && mode !== 'end' && (s.pull || swipe || ghost || aim)); if (busy || inked) c.clearRect(0, 0, W, H); inked = busy; if (!busy) return;
     if (s.pull) {
       const b = lineBox(), h = Math.min(H * 0.3, 210); if (t - pullAt > 0.12) SND.pull(false);
-      c.save(); c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, 0, W, H); c.translate(W / 2, b.y); c.rotate(Math.atan(b.slope));
+      c.save(); c.translate(W / 2, b.y); c.rotate(Math.atan(b.slope));
       const w = b.w + 34, g = c.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); g.addColorStop(0, '#0d0f13'); g.addColorStop(0.42, '#2b3039'); g.addColorStop(0.5, '#59616e'); g.addColorStop(0.58, '#23272f'); g.addColorStop(1, '#0a0b0e');
       c.shadowColor = '#000'; c.shadowBlur = 40; c.fillStyle = g; c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, 8); c.fill(); c.shadowBlur = 0; c.strokeStyle = 'rgba(230,238,255,.6)'; c.lineWidth = 2; c.stroke();
       for (const [u, y, r, v] of grains) if (u > pullX) { c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect((u - 0.5) * b.w + 2, y + bow(s.pull.shape, u) + 3, r, r); } 
@@ -166,18 +166,12 @@
   }
 
   /* ---------- Shop ---------- */
-  const CATS = [['ball', 'Bälle', ST.BALLS], ['scene', 'Clubs', ST.SCENES], ['track', 'Musik', SND.TRACKS]]; let cat = 'ball';
+  const CATS = [['ball', 'Bälle', ST.BALLS], ['scene', 'Outfits', ST.SCENES], ['track', 'Musik', SND.TRACKS]]; let cat = 'ball';
   function tabs(host, list, current, onpick) { host.replaceChildren(...list.map(([id, name]) => { const b = el('button', '', name); b.setAttribute('aria-pressed', id === current); b.onclick = () => { onpick(id); const n = [...host.children][list.findIndex((x) => x[0] === id)]; if (n) n.focus(); }; return b; })); }
   function preview(kind, it) {
     const cv = el('canvas'), q = 240; cv.width = cv.height = q; const g = cv.getContext('2d'); cv.setAttribute('aria-hidden', 'true');
-    if (kind === 'ball') {   // Kugel aus der Balltextur rechnen, mit Licht von links oben
-      const tx = ST.ballTexture(it).image, src = tx.getContext('2d').getImageData(0, 0, 512, 256).data, im = g.createImageData(q, q), r = q * 0.4;
-      for (let y = 0; y < q; y++) for (let x = 0; x < q; x++) { const nx = (x - q / 2) / r, ny = (q / 2 - y) / r, d = nx * nx + ny * ny; if (d > 1) continue; const nz = Math.sqrt(1 - d), Y = ny * 0.9 + nz * 0.43, Z = nz * 0.9 - ny * 0.43, u = ((Math.atan2(Z, nx) / 6.2832 + 1) % 1) * 511 | 0, v = Math.acos(Math.max(-1, Math.min(1, Y))) / Math.PI * 255 | 0, i = (y * q + x) * 4, j = (v * 512 + u) * 4, li = Math.max(0, -nx * 0.45 + ny * 0.6 + nz * 0.66), sp = Math.pow(Math.max(0, -nx * 0.3 + ny * 0.42 + nz * 0.85), it.metal ? 60 : 22) * (it.metal ? 210 : 60); for (let k = 0; k < 3; k++) im.data[i + k] = src[j + k] * (0.1 + li) + sp; im.data[i + 3] = 255 * Math.min(1, (1 - d) * 30); }
-      g.putImageData(im, 0, 0);
-    } else if (kind === 'scene') {
-      const h = g.createRadialGradient(q / 2, q * 0.5, 5, q / 2, q * 0.5, q * 0.62); h.addColorStop(0, it.b); h.addColorStop(0.22, it.a); h.addColorStop(1, it.fog); g.fillStyle = h; g.fillRect(0, 0, q, q);
-      for (let i = 0; i < 9; i++) { g.save(); g.translate(i * 27 - 12, 100 + (i % 3) * 14); ST.person(g, 60, 190, 'dancer', i); g.restore(); }
-    } else { g.fillStyle = '#0b0b0c'; g.beginPath(); g.arc(q / 2, q / 2, q * 0.42, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.09)'; for (let r = 40; r < 100; r += 4) { g.beginPath(); g.arc(q / 2, q / 2, r, 0, 7); g.stroke(); } g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 12; g.beginPath(); g.arc(q / 2, q / 2, 68, -1.2, -0.7); g.moveTo(q / 2 + 68 * Math.cos(1.95), q / 2 + 68 * Math.sin(1.95)); g.arc(q / 2, q / 2, 68, 1.95, 2.45); g.stroke(); g.fillStyle = { hart: '#d9d5cd', acid: '#ffd400', morgen: '#ff8a3c' }[it.id]; g.beginPath(); g.arc(q / 2, q / 2, 34, 0, 7); g.fill(); g.fillStyle = '#0b0b0c'; g.font = '13px Anton, Impact'; g.textAlign = 'center'; g.fillText(it.name.toUpperCase(), q / 2, q / 2 - 10, 58); g.beginPath(); g.arc(q / 2, q / 2, 4, 0, 7); g.fill(); }
+    if (kind !== 'track') ST.preview(kind, it, g, q);
+    else { g.fillStyle = '#0b0b0c'; g.beginPath(); g.arc(q / 2, q / 2, q * 0.42, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.09)'; for (let r = 40; r < 100; r += 4) { g.beginPath(); g.arc(q / 2, q / 2, r, 0, 7); g.stroke(); } g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 12; g.beginPath(); g.arc(q / 2, q / 2, 68, -1.2, -0.7); g.moveTo(q / 2 + 68 * Math.cos(1.95), q / 2 + 68 * Math.sin(1.95)); g.arc(q / 2, q / 2, 68, 1.95, 2.45); g.stroke(); g.fillStyle = { hart: '#d9d5cd', acid: '#ffd400', morgen: '#ff8a3c' }[it.id]; g.beginPath(); g.arc(q / 2, q / 2, 34, 0, 7); g.fill(); g.fillStyle = '#0b0b0c'; g.font = '13px Anton, Impact'; g.textAlign = 'center'; g.fillText(it.name.toUpperCase(), q / 2, q / 2 - 10, 58); g.beginPath(); g.arc(q / 2, q / 2, 4, 0, 7); g.fill(); }
     return cv;
   }
   function drawShop() {
@@ -211,7 +205,7 @@
     $('kinds').replaceChildren(...Object.keys(E.KINDS).flatMap((k) => { const dt = el('dt'); dt.append(el('strong', '', E.KINDS[k].name), ': ' + EFFECT[k]); return [dt, el('dd', '', String(E.KINDS[k].points))]; }));
     $('points').replaceChildren(...[['Volltreffer in die Mitte', 'mal 2'], ['Am Hindernis vorbei angeschnitten', '+' + R.curlBonus], ['Line durchgezogen', '+' + R.pullBonus]].flatMap(([a, b]) => [el('dt', '', a), el('dd', '', b)]));
     $('multis').replaceChildren(...Array.from({ length: R.maxMulti }, (_, i) => { const d = el('div'), b = el('i', '', '×' + (i + 1)); b.style.height = 28 + i * 11 + 'px'; d.append(b, el('span', '', String(i * R.streakPerMulti))); return d; }));
-    $('multitext').textContent = 'Unten steht die nötige Serie. Alle ' + R.streakPerMulti + ' Treffer steigt der Multiplikator und über dem Tor geht ein Strahler mehr an. Ein Fehlschuss beendet die Serie: zurück auf ×1.';
+    $('multitext').textContent = 'Unten steht die nötige Serie. Alle ' + R.streakPerMulti + ' Treffer steigt der Multiplikator und über dem Tor geht eine Lampe mehr an. Ein Fehlschuss beendet die Serie: zurück auf ×1.';
     $('energytext').textContent = 'Der Rausch fällt ständig. Ist er weg, bist du nüchtern und das Licht geht an. Jedes Mittel kostet dafür Körper, mehrere gleichzeitig noch mehr. Ist der Körper leer, kommt der Absturz. Nach Kokain und Speed fällt der Rausch eine Weile schneller. Alle ' + R.hitsPerHour + ' Treffer vergeht eine Stunde: kleinere, bewegte Ziele und mehr Hindernisse.';
     $('toggles').replaceChildren(...[['sound', 'Ton'], ['buzz', 'Vibration'], ['calm', 'Weniger Lichteffekte']].map(([key, name]) => { const b = el('button'), paint = () => { b.setAttribute('aria-pressed', S.data[key]); b.replaceChildren(el('span', '', name), el('span', '', S.data[key] ? 'An' : 'Aus')); }; b.onclick = () => { S.data[key] = !S.data[key]; S.save(); paint(); if (key === 'sound') { if (S.data.sound) { SND.wake(); SND.play('mark'); } else SND.stop(); } }; paint(); return b; }));
   }
@@ -225,7 +219,7 @@
   resize();
   const boot = () => {
     try { ST.init($('stage')); ready = true; } catch (e) { console.error(e); $('play').disabled = $('daily').disabled = true; }
-    go('menu'); if (!ready) $('best').textContent = 'Dein Browser kann hier kein 3D (WebGL). Bitte einen anderen probieren.';
+    go('menu'); if (!ready) $('best').textContent = 'Das Bild lässt sich hier nicht zeichnen. Bitte einen anderen Browser probieren.';
     requestAnimationFrame(frame);
   };
   (document.fonts ? Promise.race([document.fonts.load('20px Anton'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve()).catch(() => {}).then(boot);
