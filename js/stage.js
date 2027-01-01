@@ -50,21 +50,21 @@
     { id: 'blitze', name: 'Blitze', text: 'Schlägt ein.', level: 9, cols: ['#cfe8ff', '#8a9bff'], shape: 'bolt' },
   ];
 
-  const S0 = 195, FAR = { 11: 0.435, 16: 0.4, 20: 0.35, 25: 0.3 }, FMIN = 0.75;   // Punkte je Meter am Ball; Maßstab an der Torlinie je Entfernung
+  const S0 = 195, FAR = { 11: 0.42, 16: 0.4, 20: 0.355, 25: 0.31, 35: 0.235, 50: 0.18 }, FMIN = 0.75, FMINF = 0.44, DENS = 0.6, WEIT = 100;   // Punkte je Meter am Ball; Maßstab an der Torlinie je Entfernung
   let gs = 0.4, f = 1, gyNow = 440;   // gs = Maßstab jetzt, f = Größe der Welt gegenüber 16 Metern
-  let cv, X, W = 390, H = 844, sc = 1, dpr = 1, cap = 2, cx = 195, by = 675, gy = 440, hor = 266, camY = 2.23, V = {};
+  let cv, X, W = 390, H = 844, sc = 1, dpr = 1, cap = 2, cx = 195, by = 675, gy = 440, hor = 266, camY = 2.23, V = {}, VF = {}, dens = 1;   // VF = Maße der weiten Ansicht für Fernschüsse, dens = Auflösung beim Vorabmalen
   let look = { s: SCENES[0], b: BALLS[0], trail: TRAILS[0], goal: GOALS[0], jubel: JUBEL[0] }, lvl = 1, baked = [], sprites = {}, order = [0], at = 0, night = null, place = 0, old = -1, fade = 0;
-  let booms = [], push = 0, glitch = 0, flash = 0, parts = [], waves = [], tail = [], kick = 0, rip = null, cheer = 0, shake = 0, run = 0, spin = 0.35, drop = null, slow = 0, born = new Map(), mood = 'shot', force = 0, count = 8;
+  let booms = [], push = 0, glitch = 0, flash = 0, parts = [], waves = [], tail = [], kick = 0, rip = null, cheer = 0, shake = 0, run = 0, spin = 0.35, drop = null, slow = 0, born = new Map(), mood = 'shot', force = 0;
   const scaleAt = (z) => S0 / (1 + (1 / gs - 1) * Math.abs(z) / G.dist);
   const zoomTo = (v) => { gs = v; f = gs / 0.4; gyNow = hor + camY * S0 * gs; };
   // Alles hinter der Torlinie wird für 16 Meter gemalt und um den Fluchtpunkt skaliert, so gleitet die Kamera ohne Neuzeichnen
   const world = () => { X.save(); X.translate(cx, hor); X.scale(f, f); X.translate(-cx, -hor); };
   const P0 = (x, y, z) => { const q = S0 / (1 + 1.5 * z / G.dist); return [cx + x * q, hor + (camY - y) * q, q]; };
   const P = (x, y, z) => { const s = scaleAt(z); return [cx + x * s, hor + (camY - y) * s, s]; };
-  const canvas = (w, h, draw) => { const c = document.createElement('canvas'), z = dpr * sc; c.width = Math.max(1, Math.ceil(w * z)); c.height = Math.max(1, Math.ceil(h * z)); const x = c.getContext('2d'); x.scale(z, z); x.lineJoin = x.lineCap = 'round'; draw(x); return { c, w, h }; };
+  const canvas = (w, h, draw) => { const c = document.createElement('canvas'), z = dpr * sc * dens; c.width = Math.max(1, Math.ceil(w * z)); c.height = Math.max(1, Math.ceil(h * z)); const x = c.getContext('2d'); x.scale(z, z); x.lineJoin = x.lineCap = 'round'; draw(x); return { c, w, h }; };
   // Schwarzer Umriss wie bei gesprühten Figuren
   const shadowOf = (x, src) => { x.globalCompositeOperation = 'copy'; x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = INK; x.fillRect(0, 0, x.canvas.width, x.canvas.height); x.globalCompositeOperation = 'source-over'; };
-  const inked = (w, h, draw, o = 2) => { const a = canvas(w, h, draw), b = canvas(w, h, () => {}), x = b.c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); shadowOf(x, a.c); return canvas(w, h, (c) => { for (let i = 0; i < 10; i++) c.drawImage(b.c, Math.cos(i * 0.628) * o, Math.sin(i * 0.628) * o, b.c.width / dpr / sc, b.c.height / dpr / sc); c.drawImage(a.c, 0, 0, a.c.width / dpr / sc, a.c.height / dpr / sc); }); };
+  const inked = (w, h, draw, o = 2) => { const a = canvas(w, h, draw), b = canvas(w, h, () => {}), x = b.c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); shadowOf(x, a.c); return canvas(w, h, (c) => { for (let i = 0; i < 10; i++) c.drawImage(b.c, Math.cos(i * 0.628) * o, Math.sin(i * 0.628) * o, b.c.width / dpr / sc / dens, b.c.height / dpr / sc / dens); c.drawImage(a.c, 0, 0, a.c.width / dpr / sc / dens, a.c.height / dpr / sc / dens); }); };
   let pa = null, pb = null;
   function live(x, y, h, k, o = 2.2, lit = 0) {   // dasselbe für bewegte Figuren, jedes Bild neu; lit = harte Schatten vom Flutlicht
     const z = dpr * sc, w = h * 1.15, q = h * 1.34; if (!pa || pa.canvas.width < w * z || pa.canvas.height < q * z) [pa, pb] = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = Math.ceil(w * z); c.height = Math.ceil(q * z); return c.getContext('2d'); });
@@ -87,34 +87,34 @@
     const w = innerWidth, h = innerHeight; if (!w || !h || !cv) return;
     sc = Math.min(w / 390, h / 620); W = w / sc; H = h / sc; dpr = Math.min(cap, devicePixelRatio || 1, Math.sqrt(2.6e6 / (w * h)));
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    cx = W / 2; by = H * 0.8; gy = H * 0.5 + 18; camY = (by + 26 - gy) / (0.6 * S0); hor = by + 26 - camY * S0; zoomTo(gs); const WW = W / FMIN + 24, TM = hor / FMIN - hor + 12; V = { W: WW, H: hor + (H - hor) / FMIN + 12, cx: WW / 2, gy, hor, TM };
-    baked = []; sprites = {}; pa = null; old = -1; fade = 0; count = Math.min(34, Math.ceil(W / FMIN / 42) + 1); bake(place);
+    cx = W / 2; by = H * 0.8; gy = H * 0.52 + 20; camY = (by + 26 - gy) / (0.6 * S0); hor = by + 26 - camY * S0; zoomTo(gs); const view = (q) => { const WW = W / q + 24; return { W: WW, H: hor + (H - hor) / q + 12, cx: WW / 2, gy, hor, TM: hor / q - hor + 12, n: Math.min(60, Math.ceil(W / q / 42) + 1) }; }; V = view(FMIN); VF = view(FMINF);
+    baked = []; sprites = {}; pa = null; old = -1; fade = 0; bake(place);
   }
   const toScreen = (x, y, z) => { const p = P(x, y, z); return { x: p[0] * sc, y: p[1] * sc }; };
   const rayTo = (px, py, z) => { const s = scaleAt(z); return { x: (px / sc - cx) / s, y: camY - (py / sc - hor) / s }; };
 
   /* ---------- Vorab malen: der nächste Ort entsteht, während der Ball ruht ---------- */
-  function bake(i) {
-    if (baked[i]) return; const pl = PLACES[i], WW = V.W, TM = V.TM;
-    const bg = canvas(WW, TM + V.H, (c) => {
-      c.save(); c.translate(0, TM); pl.paint(c, V, rng(i + 3)); c.globalAlpha = 1; const mid = WW / 2;
-      const dark = c.createRadialGradient(mid, gy - 110, 120, mid, gy - 110, 460); dark.addColorStop(0, '#00000000'); dark.addColorStop(0.45, '#00000028'); dark.addColorStop(1, '#00000094'); rect(c, 0, -TM, WW, gy + TM, dark); c.globalCompositeOperation = 'multiply'; rect(c, 0, -TM, WW, TM + V.H, pl.licht); c.globalCompositeOperation = 'source-over';
+  function bake(key) {   // ab WEIT: derselbe Ort in der weiten Ansicht
+    if (baked[key]) return; const i = key % WEIT, v = key < WEIT ? V : VF, pl = PLACES[i], WW = v.W, TM = v.TM; dens = key < WEIT ? 1 : DENS;
+    const bg = canvas(WW, TM + v.H, (c) => {
+      c.save(); c.translate(0, TM); pl.paint(c, v, rng(i + 3)); c.globalAlpha = 1; const mid = WW / 2;
+      const dark = c.createRadialGradient(mid, gy - 110, 120, mid, gy - 110, 460); dark.addColorStop(0, '#00000000'); dark.addColorStop(0.45, '#00000028'); dark.addColorStop(1, '#00000094'); rect(c, 0, -TM, WW, gy + TM, dark); c.globalCompositeOperation = 'multiply'; rect(c, 0, -TM, WW, TM + v.H, pl.licht); c.globalCompositeOperation = 'source-over';
       // Flutlicht: zwei Masten, harte Kegel auf Tor und Platz
       for (const m of [-1, 1]) { const x = mid + m * 172, y = gy - 296; c.save(); c.globalCompositeOperation = 'lighter'; for (const [k, al] of [[1, '1e'], [0.6, '24']]) { c.fillStyle = lg(c, x, y, mid - m * 20, gy + 120, pl.licht + al, pl.licht + '00'); c.beginPath(); c.moveTo(x - 16, y + 8); c.lineTo(x + 16, y + 8); c.lineTo(mid - m * 30 + 190 * k, gy + 130); c.lineTo(mid - m * 30 - 190 * k, gy + 130); c.fill(); } c.restore(); pole(c, x + m * 6, y, 5, gy - y, '#4a4a4d'); rect(c, x - 23, y - 17, 46, 31, INK, 2); for (let a = 0; a < 3; a++) for (let q = 0; q < 2; q++) { rect(c, x - 20 + a * 14, y - 14 + q * 13, 12, 11, '#fffbe8', 2); rect(c, x - 20 + a * 14, y - 9 + q * 13, 12, 1, '#c9c2a4'); } c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, y, 74, pl.licht, '78'); c.restore(); }
-      c.restore(); const z = dpr * sc; c.drawImage(c.canvas, 0, Math.ceil((TM + 1) * z), c.canvas.width, 1, 0, 0, WW, TM + 2);   // Himmel oder Decke nach oben verlängern
+      c.restore(); const z = dpr * sc * dens; c.drawImage(c.canvas, 0, Math.ceil((TM + 1) * z), c.canvas.width, 1, 0, 0, WW, TM + 2);   // Himmel oder Decke nach oben verlängern
     });
     const fans = [0, 1, 2, 3, 4, 5, 6, 7].map((j) => { const f = { ...guest(i * 3 + j), air: 1 }; return [['', 'hold', 'dance', '', 'up', '', 'smoke', 'dance'][j], 'up'].map((pose, up) => inked(62, 76, (c) => man(c, 31, 122, 92, { ...f, pose, happy: up || j % 3 === 0, look: j % 2 ? 0.6 : -0.6, stick: '#fff4b0' }), 1.3)); });
     const cast = pl.cast.map(([side, k]) => ({ side, s: inked(110, 132, (c) => man(c, 44, 166, 138, { ...k, air: 1 }), 1.7) }));
     // Absperrgitter, hier und da ein Banner
     const board = canvas(WW, 56, (c) => { const mid = WW / 2, w = 94, tube = (...p) => { line(c, 5.4, INK, ...p); line(c, 3, '#8f9093', ...p); line(c, 1, '#d5d5d2', ...p.map((q, n) => q - 0.7)); }; rect(c, 0, 22, WW, 31, lg(c, 0, 22, 0, 53, '#0a0a0a90', '#0a0a0af0')); for (let x = mid % w - w, n = Math.round(-mid / w) - 1; x < WW + w; x += w, n++) { for (let a = x + 9; a < x + w - 4; a += 9) { line(c, 2.8, INK, a, 8, a, 46); line(c, 1.5, '#a5a6a8', a, 8, a, 46); } tube(x + 2, 52, x + 2, 9, x + 6, 5, x + w - 6, 5, x + w - 2, 9, x + w - 2, 52); tube(x + 2, 46, x + w - 2, 46); if (Math.abs(n) % 3 === 2) { rect(c, x + 7, 12, w - 14, 27, GELB); hazard(c, x + 7, 35, w - 14, 5, 5); c.font = '17px ' + GRAF; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK; c.fillText('TOR-RAUSCH', x + w / 2, 24, w - 20); } } });
-    baked[i] = { bg, fans, cast, board };
+    dens = 1; baked[key] = { bg, fans, cast, board, v };
   }
   const drop1 = (i) => { const b = baked[i]; if (!b) return; for (const q of [b.bg, b.board, ...b.fans.flat(), ...b.cast.map((c) => c.s)]) q.c.width = q.c.height = 1; baked[i] = null; };   // Speicher freigeben
-  const scenery = (b) => stamp(b.bg, cx - V.W / 2, -V.TM), fence = (b) => stamp(b.board, cx - V.W / 2, gy - 51);
+  const scenery = (b) => stamp(b.bg, cx - b.v.W / 2, -b.v.TM), fence = (b) => stamp(b.board, cx - b.v.W / 2, gy - 51);
 
   /* ---------- Einzelteile ---------- */
   /* Tor mit Tiefe: Rückwand, Seiten und Dach aus Wabennetz. Alles in den Maßen von 16 Metern. */
-  const corners = () => { const H1 = G.half + 0.03, a = P0(-H1, 0, 8), b = P0(H1, G.height + 0.03, 8), c = P0(-H1 + 0.06, 0, 9.7), d = P0(H1 - 0.06, 1.78, 9.7); return { l: a[0], r: b[0], t: b[1], bo: a[1], L: c[0], R: d[0], T: d[1], B: c[1] }; };
+  const corners = () => { const H1 = G.half + 0.03, a = P0(-H1, 0, 8), b = P0(H1, G.height + 0.03, 8), c = P0(-H1 + 0.06, 0, 9.7), d = P0(H1 - 0.06, 2.15, 9.7); return { l: a[0], r: b[0], t: b[1], bo: a[1], L: c[0], R: d[0], T: d[1], B: c[1] }; };
   function mesh(c, A, B, C, D, nx, ny, bend) {   // Waben zwischen vier Ecken: A oben links, B oben rechts, C unten rechts, D unten links
     const at = (u, v) => { u = cl(u, 0, 1); v = cl(v, 0, 1); const x = lerp(lerp(A[0], B[0], u), lerp(D[0], C[0], u), v), y = lerp(lerp(A[1], B[1], u), lerp(D[1], C[1], u), v), e = bend ? bend(x, y) : null; return e ? [x + e[0], y + e[1]] : [x, y]; };
     c.beginPath(); for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = (i + (j % 2) * 0.5) / nx, v = j / ny, p = at(u, v + 0.3 / ny), q = at(u, v + 0.7 / ny), l = at(u - 0.5 / nx, v + 1 / ny), m = at(u + 0.5 / nx, v + 1 / ny); c.moveTo(...p); c.lineTo(...q); c.moveTo(...l); c.lineTo(...q); c.lineTo(...m); } c.stroke();
@@ -123,7 +123,7 @@
     if (!bend) { c.beginPath(); c.moveTo(k.l, k.bo); c.lineTo(k.L, k.B); c.lineTo(k.R, k.B); c.lineTo(k.r, k.bo); c.closePath(); c.fillStyle = '#00000070'; c.fill(); rect(c, k.l, k.t, k.r - k.l, k.B - k.t, lg(c, 0, k.t, 0, k.B, '#00000048', '#0000007a')); }
     const rope = (w, hell, ...a) => { c.lineWidth = w + 1; c.strokeStyle = '#00000070'; mesh(c, ...a); c.lineWidth = w; c.strokeStyle = hell; mesh(c, ...a); };
     rope(0.9, '#c9c7c070', [k.l, k.t], [k.r, k.t], [k.R, k.T], [k.L, k.T], 24, 5); for (const [a, b] of [[k.l, k.L], [k.r, k.R]]) rope(0.9, '#c9c7c070', [a, k.t], [b, k.T], [b, k.B], [a, k.bo], 2, 13);
-    rope(1.1, '#e9e6deb8', [k.L, k.T], [k.R, k.T], [k.R, k.B], [k.L, k.B], 20, 10, bend);
+    rope(1.1, '#e9e6deb8', [k.L, k.T], [k.R, k.T], [k.R, k.B], [k.L, k.B], 21, 12, bend);
     c.lineJoin = 'round'; for (const [w, q] of [[5, INK], [2.8, '#77787b']]) { c.lineWidth = w; c.strokeStyle = q; c.beginPath(); c.moveTo(k.l, k.bo); c.lineTo(k.L, k.B); c.lineTo(k.R, k.B); c.lineTo(k.r, k.bo); c.moveTo(k.L, k.B); c.lineTo(k.L, k.T); c.lineTo(k.l, k.t); c.moveTo(k.R, k.B); c.lineTo(k.R, k.T); c.lineTo(k.r, k.t); c.stroke(); }
   }
   /* Stahlrohr, geschweißte Ecken, schwarz-gelbe Markierung. Acht Felder in der Latte füllen sich mit dem Multiplikator. */
@@ -160,7 +160,7 @@
   const star = (x, y, r) => { X.fillStyle = '#ffffff'; X.beginPath(); for (let i = 0; i < 8; i++) { const q = i % 2 ? r * 0.2 : r, a = i / 8 * TAU; X.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } X.fill(); };
   const player = () => ({ ...look.s.wear, back: 1, name: 'RAUSCH' });
   function crowd(b, t, beat) {   // Gäste hinter der Bande, sie hüpfen auf den Takt
-    const on = cheer > 0; for (let i = 0; i < count; i++) { const f = b.fans[(i * 3 + 1) % 8][on ? 1 : 0], x = cx + (i - (count - 1) / 2) * 41 + Math.sin(i * 9) * 7, up = (on ? 13 : 1.4) * Math.abs(Math.sin(beat * Math.PI * 0.5 + i * 0.9)); stamp(f, x - 31, gy - 98 + (i % 3) * 5 - up); }
+    const on = cheer > 0, count = b.v.n; for (let i = 0; i < count; i++) { const f = b.fans[(i * 3 + 1) % 8][on ? 1 : 0], x = cx + (i - (count - 1) / 2) * 41 + Math.sin(i * 9) * 7, up = (on ? 13 : 1.4) * Math.abs(Math.sin(beat * Math.PI * 0.5 + i * 0.9)); stamp(f, x - 31, gy - 98 + (i % 3) * 5 - up); }
     for (const q of b.cast) stamp(q.s, (q.side === 'l' ? cx - 150 : cx + 146) - 44, gy - 150 + Math.sin(t * 1.6 + (q.side === 'l' ? 0 : 2)) * 1.2);
   }
 
@@ -170,22 +170,23 @@
     if (e.type === 'shot') push = 1;
     if (e.type === 'over') { flash = 0; glitch = 1; }
     if (e.type === 'pull') { kick = 1; waves.push({ x: cx, y: gy - 90, t: 0, r: 330, c: '#ffffff' }); burst(cx, by - 80, ['#ffffff', GELB], 60, 340); flash = 0.7; cheer = 1; }
-    if (e.type === 'hit') { const [x, y, s] = P(e.x, e.y, 8); kick = e.bull ? 1 : 0.6; cheer = 1; const ju = look.jubel; booms.push({ x, y, t: 0, r: e.bull ? 120 : 82, a: Math.random() * 6 }); if (e.multiUp) flash = 1; burst(x, y, [GELB, INK, '#ffffff', GELB, TINT[e.kind]], ju.shape ? 16 : e.bull ? 54 : 32, e.bull ? 330 : 240); if (ju.shape) burst(x, y, ju.cols, e.bull ? 26 : 15, e.bull ? 330 : 250, ju.shape); waves.push({ x, y, t: 0, r: e.bull ? 170 : 110, c: GELB }); rip = { x, y, t: 1 }; drop = { x, y, s, vx: (Math.random() - 0.5) * 50, vy: -60, floor: gyNow }; }
+    if (e.type === 'hit') { const [x, y, s] = P(e.x, e.y, 8); kick = e.bull ? 1 : 0.6; cheer = e.far ? 1.8 : 1; if (e.far) { flash = 1; kick = 1; } const ju = look.jubel; booms.push({ x, y, t: 0, r: e.bull ? 120 : 82, a: Math.random() * 6 }); if (e.multiUp) flash = 1; burst(x, y, [GELB, INK, '#ffffff', GELB, TINT[e.kind]], ju.shape ? 16 : e.bull ? 54 : 32, e.bull ? 330 : 240); if (ju.shape) burst(x, y, ju.cols, e.bull ? 26 : 15, e.bull ? 330 : 250, ju.shape); waves.push({ x, y, t: 0, r: e.bull ? 170 : 110, c: GELB }); rip = { x, y, t: 1 }; drop = { x, y, s, vx: (Math.random() - 0.5) * 50, vy: -60, floor: gyNow }; }
     if (e.type === 'miss') { const [x, y, s] = P(e.x, e.y, e.z), hard = e.why !== 'netz' && e.why !== 'vorbei', side = Math.sign(e.x) || 1; shake = hard ? 1 : 0.5; glitch = 1; if (e.why === 'netz') rip = { x, y, t: 1 }; if (hard) burst(x, y, ['#e9e6de', '#8f9093'], 12, 130); drop = { x, y, s, vx: hard ? (Math.random() - 0.5) * 190 : side * (e.why === 'vorbei' ? 60 : 10), vy: hard ? -150 : -30, floor: P(0, 0, e.z)[1] }; }
   }
 
   /* ---------- Bild ---------- */
   function choose(s, t) {   // Alle drei Treffer ein neuer Ort, jede Nacht anders gemischt
-    if (s !== night || order.length !== open().length) { night = s; if (s || order.length !== open().length) { const now = place; order = open(); if (!order.includes(now)) order[0] = now; for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } order.splice(order.indexOf(now), 1); order.unshift(now); } }
-    at = (s ? Math.floor(s.hits / 3) : Math.floor(t / 6)) % order.length; const next = order[at], soon = order[(at + 1) % order.length];
-    if (next !== place && baked[next] && fade <= 0) { old = place; place = next; fade = 1; }
+    if (s !== night || order.length !== open().length) { night = s; if (s || order.length !== open().length) { const now = place % WEIT; order = open(); if (!order.includes(now)) order[0] = now; for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } order.splice(order.indexOf(now), 1); order.unshift(now); } }
+    at = (s ? Math.floor(s.hits / 3) : Math.floor(t / 6)) % order.length; const own = (h) => order[Math.floor(h / 3) % order.length] + (E.isFar(h) ? WEIT : 0), next = s ? order[at] + (E.isFar(s.hits) || gs < 0.3 ? WEIT : 0) : order[at], soon = s ? own(E.isFar(s.hits) ? s.hits + 1 : (Math.floor(s.hits / 3) + 1) * 3) : order[(at + 1) % order.length];
+    if (next !== place && fade <= 0 && (baked[next] || (next >= WEIT && s.wait < 0.3))) { old = place; place = next; fade = 1; bake(place); }
     still = s && (s.shot || s.wait > 0 || s.pull) ? 0 : still + 1; const todo = [next, soon].find((i) => !baked[i]); if (todo != null && still > 14 && fade <= 0) { baked.forEach((b, i) => { if (b && ![place, next, soon].includes(i)) drop1(i); }); bake(todo); still = 0; }
   }
   const HUES = ['#ff4f7d', '#ff8a3c', '#ffd93b', '#7dff6a', '#3de0d0', '#4ea6ff', '#9a6bff', '#ff4fd8'], mixHex = (a, b, k) => '#' + [1, 3, 5].map((i) => Math.round(lerp(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), k)).toString(16).padStart(2, '0')).join('');
   const hueAt = (t) => { const q = Math.floor(t * 8) / 8 * 0.8 % 8, i = Math.floor(q); return mixHex(HUES[i], HUES[(i + 1) % 8], Math.round((q - i) * 10) / 10); };
   let beatNow = 0, still = 0;
   function render(dt, t, s, pulse, calm, dim) {
-    if (!cv || !W) return; const play = !!s; choose(s, t); if (!baked[place]) bake(place); const want0 = s ? FAR[s.dist] : 0.4; zoomTo(Math.abs(want0 - gs) < 0.0006 ? want0 : gs + (want0 - gs) * (1 - Math.exp(-dt * 9))); const b = baked[place]; beatNow += dt * 2.1;
+    if (!cv || !W) return; const play = !!s; choose(s, t); if (!baked[place]) bake(place); const fs = s && s.dist > 25, want0 = !s ? 0.4 : !fs ? FAR[s.dist] : s.shot ? lerp(FAR[s.dist], 0.34, Math.pow(s.shot.u, 1.6)) : s.wait > 0 ? gs : FAR[s.dist];   // beim Fernschuss fliegt die Kamera mit
+    zoomTo(Math.abs(want0 - gs) < 0.0006 ? want0 : gs + (want0 - gs) * (1 - Math.exp(-dt * 9))); const b = baked[place]; beatNow += dt * 2.1;
     kick = Math.max(0, kick - dt * 2.4); cheer = Math.max(0, cheer - dt * 1.1); push = Math.max(0, push - dt * 2.6); glitch = Math.max(0, glitch - dt * 3.4); flash = Math.max(0, flash - dt * 3.2); shake = Math.max(0, shake - dt * 3.4); fade = Math.max(0, fade - dt * 2.6);
     X.globalAlpha = 1; X.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); X.lineCap = X.lineJoin = 'round';
     const near = Math.sin(push * Math.PI); if (!calm && (kick > 0.05 || shake > 0 || push > 0)) { const z = 1.001 + kick * kick * 0.035 + shake * 0.03 + near * 0.045; X.translate(cx + Math.sin(shake * 26) * shake * 5, gyNow - 60); X.scale(z, z); X.translate(-cx, 60 - gyNow); }
@@ -193,7 +194,7 @@
     world(); scenery(b);
     crowd(b, t, beatNow); fence(b);
     // Logo auf der Wand: über dem Tor, im Querformat links daneben
-    const wide = W > 620, lk = corners(), L = play ? null : sprite('logo', 600, 360, logo); if (play) { const lw = wide ? 250 : 186, z = lw / 600; stamp(sprite('logo' + lw, lw, 360 * z, (c) => { c.scale(z, z); logo(c); }), wide ? cx - 205 - lw : cx - lw / 2, wide ? lk.t - 6 : lk.t - lw * 0.55 - 12); }
+    const wide = W > 620, lk = corners(), L = play ? null : sprite('logo', 600, 360, logo); if (play) { const lw = wide ? 250 : Math.round(cl((lk.t - 84) / 0.55, 90, 186)), z = lw / 600; stamp(sprite('logo' + lw, lw, 360 * z, (c) => { c.scale(z, z); logo(c); }), wide ? cx - 205 - lw : cx - lw / 2, wide ? lk.t - 6 : lk.t - lw * 0.55 - 12); }
     if (fade > 0 && baked[old]) { X.globalAlpha = fade; scenery(baked[old]); fence(baked[old]); X.globalAlpha = 1; }
 
     // Stimmung: das stärkste Mittel färbt den Bildrand

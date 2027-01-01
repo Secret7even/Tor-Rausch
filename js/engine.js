@@ -3,14 +3,14 @@
 (function (root) {
   'use strict';
 
-  const GOAL = { half: 2.1, height: 2.3, dist: 8 };
+  const GOAL = { half: 2.2, height: 2.7, dist: 8 };
   const BALL = 0.17;
   const RULES = {
     streakPerMulti: 3, maxMulti: 8,
     bull: 0.42,                    // innerer Anteil des Ziels, der als Volltreffer zählt (Punkte mal 2)
     pullBonus: 250, pullSecs: 3,   // Line nachziehen
     hitsPerHour: 6,
-    highStart: 75, highHit: 13, highBull: 19, highMiss: 11,
+    highStart: 75, highHit: 13, highBull: 19, highFar: 30, highMiss: 11,
     decayBase: 3.5, decayPerHour: 0.62,
     swapBonus: 50, tunnelBonus: 150, bossBonus: 300,   // andere Schussart als beim letzten Treffer, durch die Beine, am Chef vorbei
     bodyWater: 26, bodyRest: 0.35, bodyPerHour: 0.075,
@@ -28,7 +28,10 @@
     water: { name: 'Wasser', points: 50, body: 0, from: 1 },
   };
   /* Schussentfernung in Metern: weiter weg heißt länger unterwegs und mehr Punkte, die Ziele sind dafür etwas größer */
-  const DISTS = { 11: { secs: 0.86, size: 0.94, bonus: 0 }, 16: { secs: 1, size: 1, bonus: 0 }, 20: { secs: 1.1, size: 1.08, bonus: 50 }, 25: { secs: 1.2, size: 1.18, bonus: 100 } };
+  const DISTS = { 11: { secs: 0.86, size: 0.94, bonus: 0 }, 16: { secs: 1, size: 1, bonus: 0 }, 20: { secs: 1.1, size: 1.08, bonus: 50 }, 25: { secs: 1.2, size: 1.18, bonus: 100 },
+    35: { secs: 1.5, size: 1.45, bonus: 250 }, 50: { secs: 1.8, size: 1.75, bonus: 600 } };   // die beiden Fernschüsse
+  // Einmal je Stunde ein Fernschuss: freie Bahn, im Wechsel 35 und 50 Meter
+  const isFar = (n) => n % RULES.hitsPerHour === 3, farDist = (n) => (Math.floor(n / RULES.hitsPerHour) % 2 ? 50 : 35);
   /* Schussarten: arc = Höhe der Bahn, secs = Flugzeit, reach = wie genau man treffen muss.
      Ohne Angabe gilt die normale Bahn, deren Flugzeit von der Wischgeschwindigkeit abhängt. */
   const STYLES = {
@@ -41,7 +44,7 @@
   };
   /* Sonderregel im Wochen-Cup, jede Woche die nächste */
   const MODS = {
-    weit: { name: 'Nur Weitschüsse', text: 'Jeder Ball liegt auf 20 oder 25 Metern.' },
+    weit: { name: 'Nur Weitschüsse', text: 'Jeder Ball liegt mindestens 20 Meter weit weg.' },
     voll: { name: 'Volles Haus', text: 'Hindernisse vom ersten Schuss an.' },
     tempo: { name: 'Vollgas', text: 'Alle Ziele sind in Bewegung, und zwar schneller.' },
     klein: { name: 'Kleingeld', text: 'Kleinere Ziele, dafür ein Viertel mehr Punkte.' },
@@ -69,23 +72,23 @@
 
   /* Aufstellung Nummer n: nur von Startwert und n abhängig. Gleicher Tag, gleiche Nacht. */
   function setup(seed, n, mod) {
-    const r = rng(seed + n * 7919), h = hourFor(n), dist = mod === 'weit' ? (n % 2 ? 25 : 20) : distFor(seed, n), boss = h > 2 && n % RULES.hitsPerHour === RULES.hitsPerHour - 1, targets = [], blocks = [];
-    const count = n < 2 ? 1 : Math.min(3, 1 + Math.floor(r() * (h > 1 ? 2.6 : 1.7)));
+    const r = rng(seed + n * 7919), h = hourFor(n), far = isFar(n), dist = far ? farDist(n) : mod === 'weit' ? (n % 2 ? 25 : 20) : distFor(seed, n), boss = h > 2 && n % RULES.hitsPerHour === RULES.hitsPerHour - 1, targets = [], blocks = [];
+    const count = n < 2 || far ? 1 : Math.min(3, 1 + Math.floor(r() * (h > 1 ? 2.6 : 1.7)));
     const pool = SUBSTANCES.filter((k) => KINDS[k].from <= h);
-    const slots = [-1.35, 0, 1.35].sort(() => r() - 0.5);
-    const water = n > 2 && (r() < 0.3 || n % 4 === 3);   // spätestens jede vierte Aufstellung bringt Wasser
+    const slots = (far ? [-1.1, 1.1] : [-1.42, 0, 1.42]).sort(() => r() - 0.5);
+    const water = n > 3 && (r() < 0.3 || n % 4 === 3);   // spätestens jede vierte Aufstellung bringt Wasser
     for (let i = 0; i < count + (water ? 1 : 0) && i < 3; i++) {
       const isWater = water && i === 0;
       const kind = isWater ? 'water' : n < 3 ? ['shot', 'pill', 'coke'][n] : pool[Math.floor(r() * pool.length)];
       const moves = (h > 1 && r() < Math.min(0.95, 0.2 + h * 0.12)) || (mod === 'tempo' && n > 0);
       const rad = Math.max(0.27, 0.445 - h * 0.017) * DISTS[dist].size * (mod === 'klein' ? 0.84 : 1);
-      const x = n === 0 ? 0 : slots[i] + (r() - 0.5) * 0.3, y = n === 0 ? 1.1 : 0.55 + r() * 1.2;
+      const x = n === 0 ? 0 : slots[i] + (r() - 0.5) * 0.3, y = n === 0 ? 1.1 : far ? 0.9 + r() * 0.9 : 0.55 + r() * 1.55;
       const solo = count + (water ? 1 : 0) === 1;
-      targets.push({ id: n * 10 + i, kind, cx: x, cy: y, r: rad, ax: moves ? (solo ? 0.9 : 0.24) : 0, ay: moves && r() < 0.5 ? 0.3 : 0, w: (0.9 + h * 0.17 + r() * 0.6) * (mod === 'tempo' ? 1.3 : 1), ph: r() * 6.28, x, y });
+      targets.push({ id: n * 10 + i, kind, cx: x, cy: y, r: rad, ax: moves ? (solo ? (far ? 0.6 : 0.9) : 0.24) : 0, ay: moves && r() < 0.5 ? 0.3 : 0, w: (0.9 + h * 0.17 + r() * 0.6) * (mod === 'tempo' ? 1.3 : 1), ph: r() * 6.28, x, y });
     }
     // Hindernisse: ab 0 Uhr, aber immer wieder auch freie Schüsse
     if (boss) blocks.push({ id: n * 10, type: 'boss', z: 6.4, cx: 0, ax: 1.15, w: 0.75 + h * 0.09, ph: r() * 6.28, x: 0, y: 0, half: 0.5, top: 2.1, r: 0.33 });
-    else if ((h > 1 || mod === 'voll') && (r() < Math.min(0.92, 0.36 + h * 0.08) || mod === 'voll')) {
+    else if (!far && (h > 1 || mod === 'voll') && (r() < Math.min(0.92, 0.36 + h * 0.08) || mod === 'voll')) {
       const many = (h > 3 || (mod === 'voll' && h > 1)) && r() < Math.min(0.75, h * 0.09) ? (h > 6 && r() < 0.35 ? 3 : 2) : 1;
       for (let i = 0; i < many; i++) {
         const x = r(), type = x < 0.45 ? 'guard' : x < 0.78 ? 'dancer' : 'mirrorball';
@@ -133,7 +136,7 @@
       s.shots++;
       s.shot = {
         u: 0, ax: clamp(x, -5, 5), ay: clamp(y, BALL, 5), bend: clamp(bend, -1.6, 1.6),
-        style: kind, arc: st.arc ?? 0.42 - 0.27 * pw, secs: (st.secs || 0.86 - 0.32 * pw) * (1 - 0.2 * s.fx.coke) * DISTS[s.dist].secs, done: false,
+        style: kind, arc: (st.arc ?? 0.42 - 0.27 * pw) + (s.dist > 25 ? 0.9 : 0), secs: (st.secs || 0.86 - 0.32 * pw) * (1 - 0.2 * s.fx.coke) * DISTS[s.dist].secs, done: false,
       };
       return true;
     }
@@ -150,7 +153,7 @@
       s.hits++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak); s.multi = multiFor(s.streak); if (bull) s.bulls++;
       s.last = style; s.styles[style] = (s.styles[style] || 0) + 1; if (boss) s.bosses++; if (tun) s.tunnels++;
       const points = add((k.points * (bull ? 2 : 1) + styled + (swap ? RULES.swapBonus : 0) + (tun ? RULES.tunnelBonus : 0) + (boss ? RULES.bossBonus : 0) + DISTS[s.dist].bonus) * (mod === 'klein' ? 1.25 : 1));
-      s.high = Math.min(100, s.high + (bull ? RULES.highBull : RULES.highHit));
+      s.high = Math.min(100, s.high + (s.dist > 25 ? RULES.highFar : bull ? RULES.highBull : RULES.highHit));
       s.taken[t.kind]++;
       let mix = 0;
       if (t.kind === 'water') s.body = Math.min(100, s.body + RULES.bodyWater);
@@ -158,7 +161,7 @@
         s.fx[t.kind] = Math.min(1, s.fx[t.kind] + RULES.effectHit); mix = Math.max(0, active() - 1);
         s.body -= k.body * (1 + RULES.mix * mix) * (1 + RULES.bodyPerHour * (s.hour - 1)) * (bull ? RULES.bodyBull : 1);
       }
-      out.push({ type: 'hit', kind: t.kind, points, bull, curl, style, styled, swap, tunnel: !!tun, boss, mix: mix + 1, x: t.x, y: t.y, r: t.r, id: t.id, streak: s.streak, multiUp: s.multi > before });
+      out.push({ type: 'hit', kind: t.kind, points, bull, curl, style, styled, swap, tunnel: !!tun, boss, far: s.dist > 25, mix: mix + 1, x: t.x, y: t.y, r: t.r, id: t.id, streak: s.streak, multiUp: s.multi > before });
       s.shot = null; s.wait = 0.55; s.round++;
       const h = hourFor(s.hits); if (h > s.hour) { s.hour = h; out.push({ type: 'hour', hour: h, name: clockFor(h) }); }
       // Form der Line: erst gerade, später Bogen, Welle und Zickzack
@@ -215,7 +218,7 @@
     return { state: s, step, shoot, pull };
   }
 
-  const api = { GOAL, BALL, RULES, KINDS, DISTS, STYLES, MODS, SUBSTANCES, create, setup, place, pathAt, blocked, multiFor, hourFor, clockFor, seedFrom };
+  const api = { GOAL, BALL, RULES, KINDS, DISTS, STYLES, MODS, SUBSTANCES, create, setup, place, pathAt, blocked, multiFor, hourFor, clockFor, seedFrom, isFar };
   root.TR_ENGINE = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

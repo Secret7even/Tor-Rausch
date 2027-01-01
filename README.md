@@ -27,7 +27,7 @@ Alle Werte stehen in `RULES`, `KINDS`, `STYLES` und `MODS` in `js/engine.js`; di
 
 - Alkohol 100, Ecstasy 150, Cannabis 150, Speed 200, Kokain 250, Wasser 50 Punkte. Volltreffer zählt doppelt.
 - Schussarten: Effet und Heber +100 bei Hindernissen, Flatterball +100, Aufsetzer +75, Vollspann +50. Andere Art als beim letzten Treffer +50, Beinschuss +150, am Chef vorbei +300, Line durchgezogen +250. Alles mal Multiplikator.
-- Entfernung: 11, 16, 20 oder 25 Meter, nach jedem Treffer eine andere. Aus 20 Metern +50, aus 25 Metern +100.
+- Entfernung: 11, 16, 20 oder 25 Meter, nach jedem Treffer eine andere. Aus 20 Metern +50, aus 25 Metern +100. Einmal je Stunde ein Fernschuss ohne Hindernisse, im Wechsel 35 Meter (+250) und 50 Meter (+600), die Kamera fliegt mit.
 - Multiplikator: alle 3 Treffer in Serie +1, von ×1 bis ×8. Ein Fehlschuss (Netz, Pfosten, vorbei, Hindernis) beendet die Serie.
 - **Rausch** fällt ständig, Treffer füllen ihn. Bei 0 bist du nüchtern, die Nacht ist vorbei.
 - **Körper** sinkt mit jedem Mittel, beim Mischen stärker. Wasser füllt ihn. Bei 0 kommt der Absturz.

@@ -83,7 +83,7 @@
 
   const cache = {}; const set = (id, v) => { if (cache[id] !== v) { cache[id] = v; $(id).textContent = v; } };
   function meter(id, v) { const n = $(id); n.style.transform = 'scaleX(' + v / 100 + ')'; const p = n.parentNode; p.parentNode.classList.toggle('low', v < 28); set(id + 'v', String(Math.ceil(v))); const q = Math.round(v / 5) * 5; if (cache['m' + id] !== q) { cache['m' + id] = q; p.setAttribute('aria-valuenow', q); } }
-  function hud() { const s = game.state; set('score', fmt(s.score)); set('clock', E.clockFor(s.hour) + ' · ' + s.dist + ' m'); if (s.dist !== lastDist) { if (s.blocks.some((b) => b.type === 'boss')) { pop('Der Chef', '+' + R.bossBonus + ', wenn du vorbeikommst', W / 2, H * 0.6, 'big'); SND.play('chef'); } else if (lastDist) pop(s.dist + ' Meter', E.DISTS[s.dist].bonus ? '+' + E.DISTS[s.dist].bonus + ' für die Weite' : '', W / 2, H * 0.6); lastDist = s.dist; } set('multi', '×' + s.multi); set('streak', s.streak ? 'Serie ' + s.streak : ''); meter('high', Math.max(0, s.high)); meter('body', s.body); }
+  function hud() { const s = game.state; set('score', fmt(s.score)); set('clock', E.clockFor(s.hour) + ' · ' + s.dist + ' m'); if (s.dist !== lastDist) { if (s.blocks.some((b) => b.type === 'boss')) { pop('Der Chef', '+' + R.bossBonus + ', wenn du vorbeikommst', W / 2, H * 0.6, 'big'); SND.play('chef'); } else if (s.dist > 25) { pop(s.dist + ' Meter', 'Fernschuss: +' + E.DISTS[s.dist].bonus + ' und ein dicker Rausch', W / 2, H * 0.6, 'big'); SND.play('hour'); } else if (lastDist) pop(s.dist + ' Meter', E.DISTS[s.dist].bonus ? '+' + E.DISTS[s.dist].bonus + ' für die Weite' : '', W / 2, H * 0.6); lastDist = s.dist; } set('multi', '×' + s.multi); set('streak', s.streak ? 'Serie ' + s.streak : ''); meter('high', Math.max(0, s.high)); meter('body', s.body); }
   function pop(text, sub, x, y, cls) { for (const q of $('pops').children) if (Math.abs(parseFloat(q.style.top) - y) < 70) q.remove(); const d = el('div', cls || '', text); if (sub) d.append(el('small', '', sub)); d.style.left = Math.max(80, Math.min(W - 80, x)) + 'px'; d.style.top = y + 'px'; $('pops').append(d); const half = d.offsetWidth / 2 + 8; d.style.left = Math.max(half, Math.min(W - half, x)) + 'px'; setTimeout(() => d.remove(), 1700); }
 
   /* ---------- Wischen ---------- */
@@ -125,7 +125,7 @@
     if (e.code === 'Escape' && !e.target.matches('input')) { if (mode === 'play') pause(); else if (mode === 'paused') resume(); else if (mode === 'menu' && $('menu').hidden) go($('rules').hidden ? 'menu' : 'settings'); return; }
     if (mode !== 'play' || e.target !== over) return; const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.code];
     if (d && game.state.pull) { e.preventDefault(); pullX = Math.min(1, pullX + 0.09); pullAt = t; SND.pull(true); tell(game.pull(pullX)); }
-    else if (d) { e.preventDefault(); aim = aim || { x: 0, y: 1, bend: 0, power: 0.7 }; aim.x = Math.max(-2.4, Math.min(2.4, aim.x + d[0] * 0.14)); aim.y = Math.max(0.2, Math.min(2.4, aim.y + d[1] * 0.12)); }
+    else if (d) { e.preventDefault(); aim = aim || { x: 0, y: 1, bend: 0, power: 0.7 }; aim.x = Math.max(-2.4, Math.min(2.4, aim.x + d[0] * 0.14)); aim.y = Math.max(0.2, Math.min(2.6, aim.y + d[1] * 0.12)); }
     else if (e.code === 'KeyA' || e.code === 'KeyD') { aim = aim || { x: 0, y: 1, bend: 0, power: 0.7 }; aim.bend = Math.max(-1.4, Math.min(1.4, aim.bend + (e.code === 'KeyA' ? -0.35 : 0.35))); }
     else if (e.code === 'KeyW') { aim = aim || { x: 0, y: 1, bend: 0, power: 0.7 }; const l = Object.keys(E.STYLES).filter((k) => k !== 'effet'); aim.style = l[(l.indexOf(aim.style || 'schuss') + 1) % l.length]; }
     else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { SND.wake(); shoot(aim || { x: 0, y: 1, bend: 0, power: 0.7 }); } }
@@ -142,8 +142,8 @@
       const s = game.state; ST.event(e);
       if (e.type === 'hit') {
         if (e.bull) slowT = 0.1;   // nur ein kurzer Haken, das Spiel bleibt im Fluss
-        const q = ST.toScreen(e.x, e.y + 0.45, -E.GOAL.dist), notes = []; if (e.bull) notes.push('Volltreffer'); if (e.style !== 'schuss') notes.push(E.STYLES[e.style].name); if (e.curl) curls++; if (e.tunnel) notes.push('Beinschuss'); if (e.boss) notes.push('Am Chef vorbei'); if (e.swap) notes.push('Abwechslung'); if (e.mix > 2) notes.push('Mischkonsum: Körper leidet');
-        pop('+' + fmt(e.points), [E.KINDS[e.kind].name].concat(notes).join(' · '), q.x, q.y); SND.play(e.kind); if (e.bull || e.boss || e.tunnel || s.streak % 5 === 0) SND.play('jubel', e.boss || e.streak >= 15);
+        const q = ST.toScreen(e.x, e.y + 0.45, -E.GOAL.dist), notes = []; if (e.bull) notes.push('Volltreffer'); if (e.style !== 'schuss') notes.push(E.STYLES[e.style].name); if (e.curl) curls++; if (e.tunnel) notes.push('Beinschuss'); if (e.boss) notes.push('Am Chef vorbei'); if (e.far) notes.push(s.dist + ' Meter'); if (e.swap) notes.push('Abwechslung'); if (e.mix > 2) notes.push('Mischkonsum: Körper leidet');
+        pop('+' + fmt(e.points), [E.KINDS[e.kind].name].concat(notes).join(' · '), q.x, q.y); SND.play(e.kind); if (e.bull || e.boss || e.far || e.tunnel || s.streak % 5 === 0) SND.play('jubel', e.boss || e.far || e.streak >= 15); if (e.far && !s.pull) pop('Traumtor', '', W / 2, H * 0.72, 'big');
         if (e.multiUp) { pop('×' + s.multi, '', W / 2, H * 0.68, 'big'); SND.play('hoch', s.multi); }
         if (s.hits === 1 && S.data.runs < 3) $('hint').textContent = 'Jedes Ziel wirkt. Wasser hilft dem Körper'; if (s.hits === 3) $('hint').textContent = '';
         if (s.pull) { pullX = 0; pullAt = t; }
@@ -185,7 +185,7 @@
     requestAnimationFrame(frame); const raw = now - last, dt = Math.min(0.05, raw / 1000 || 0); last = now; if (mode === 'paused') { if (redraw && ready) { redraw = false; ST.render(0, t, game && game.state, 0, true, 1); } return; }
     t += dt; const s = game && game.state; slowT = Math.max(0, slowT - dt); const bpm = s ? Math.min(150, 122 + s.hour * 3) * (1 + (s.tempo - 1) * 0.35) : 122; beat += dt * bpm / 60;
     if (mode === 'play') {
-      ramp = Math.min(1, ramp + dt * 1.6); acc += dt * ramp * (slowT > 0 && !S.data.calm ? 0.3 : 1); while (acc >= 1 / 120 && mode === 'play') { acc -= 1 / 120; tell(game.step(1 / 120)); }
+      ramp = Math.min(1, ramp + dt * 1.6); acc += dt * ramp * (S.data.calm ? 1 : slowT > 0 ? 0.3 : s.shot && s.dist > 25 && s.shot.u > 0.8 ? 0.5 : 1); while (acc >= 1 / 120 && mode === 'play') { acc -= 1 / 120; tell(game.step(1 / 120)); }
       hud(); if (mode === 'play') SND.music(beat, bpm, s.hour, s); if (s.body < 30 && !s.pull && (heart -= dt) <= 0) { heart = 0.55 + s.body / 60; SND.play('herz'); }
     }
     if (mode === 'end') endT += dt;
@@ -242,10 +242,10 @@
   function drawRules() {
     $('styles').replaceChildren(...Object.entries(E.STYLES).map(([k, st]) => { const d = el('div'), h = el('b', '', st.name); d.innerHTML = '<svg viewBox="0 0 140 84" aria-hidden="true"><path d="M96 46V6H134V46" fill="none" stroke="#cbbfce" stroke-width="3"/><path d="' + PATHS[k] + '" fill="none" stroke="#ffd400" stroke-width="' + (k === 'vollspann' ? 7 : 3.5) + '" stroke-linecap="round"' + (k === 'heber' ? ' stroke-dasharray="2 8"' : '') + '/><circle cx="20" cy="74" r="7" fill="#fff"/></svg>'; d.append(h); if (st.bonus) h.append(el('i', '', '+' + st.bonus)); d.append(el('p', '', st.how + (st.wall ? ' Bonus nur, wenn jemand im Weg steht.' : ''))); return d; }));
     $('kinds').replaceChildren(...Object.keys(E.KINDS).flatMap((k) => { const dt = el('dt'); dt.append(el('strong', '', E.KINDS[k].name), ': ' + EFFECT[k]); return [dt, el('dd', '', String(E.KINDS[k].points))]; }));
-    $('points').replaceChildren(...[['Volltreffer in die Mitte', 'mal 2'], ['Andere Schussart als beim letzten Treffer', '+' + R.swapBonus], ['Aufsetzer durch die Beine', '+' + R.tunnelBonus], ['Am Chef vorbei', '+' + R.bossBonus], ['Aus 20 Metern', '+' + E.DISTS[20].bonus], ['Aus 25 Metern', '+' + E.DISTS[25].bonus], ['Line durchgezogen', '+' + R.pullBonus]].flatMap(([a, b]) => [el('dt', '', a), el('dd', '', b)]));
+    $('points').replaceChildren(...[['Volltreffer in die Mitte', 'mal 2'], ['Andere Schussart als beim letzten Treffer', '+' + R.swapBonus], ['Aufsetzer durch die Beine', '+' + R.tunnelBonus], ['Am Chef vorbei', '+' + R.bossBonus], ['Aus 20 Metern', '+' + E.DISTS[20].bonus], ['Aus 25 Metern', '+' + E.DISTS[25].bonus], ['Fernschuss aus 35 Metern', '+' + E.DISTS[35].bonus], ['Fernschuss aus 50 Metern', '+' + E.DISTS[50].bonus], ['Line durchgezogen', '+' + R.pullBonus]].flatMap(([a, b]) => [el('dt', '', a), el('dd', '', b)]));
     $('multis').replaceChildren(...Array.from({ length: R.maxMulti }, (_, i) => { const d = el('div'), b = el('i', '', '×' + (i + 1)); b.style.height = 28 + i * 11 + 'px'; d.append(b, el('span', '', String(i * R.streakPerMulti))); return d; }));
     $('multitext').textContent = 'Unten steht die nötige Serie. Alle ' + R.streakPerMulti + ' Treffer steigt der Multiplikator und in der Latte füllt sich ein Feld mehr. Ein Fehlschuss beendet die Serie: zurück auf ×1.';
-    $('energytext').textContent = 'Der Rausch fällt ständig. Ist er weg, bist du nüchtern und das Licht geht an. Jedes Mittel kostet dafür Körper, mehrere gleichzeitig noch mehr. Ist der Körper leer, kommt der Absturz. Nach Kokain und Speed fällt der Rausch eine Weile schneller. Alle ' + R.hitsPerHour + ' Treffer vergeht eine Stunde: kleinere, schnellere Ziele und mehr Hindernisse. Ab 1 Uhr steht am Ende jeder Stunde der Chef im Weg.';
+    $('energytext').textContent = 'Der Rausch fällt ständig. Ist er weg, bist du nüchtern und das Licht geht an. Jedes Mittel kostet dafür Körper, mehrere gleichzeitig noch mehr. Ist der Körper leer, kommt der Absturz. Nach Kokain und Speed fällt der Rausch eine Weile schneller. Alle ' + R.hitsPerHour + ' Treffer vergeht eine Stunde: kleinere, schnellere Ziele und mehr Hindernisse. Einmal je Stunde kommt ein Fernschuss ohne Hindernisse, der den Rausch kräftig füllt. Ab 1 Uhr steht am Ende jeder Stunde der Chef im Weg.';
   }
 
   document.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => go(b.dataset.go); });

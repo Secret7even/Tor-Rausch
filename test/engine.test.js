@@ -27,7 +27,7 @@ test('alle 3 Treffer steigt der Multiplikator, höchstens auf 8', () => {
   assert.equal(E.multiFor(21), 8); assert.equal(E.multiFor(500), 8);
 });
 test('jeder Fehlschuss beendet die Serie: Netz, Pfosten, vorbei', () => {
-  for (const [x, y, why] of [[1.5, 1, 'netz'], [2.1, 1, 'pfosten'], [0, 2.32, 'pfosten'], [3, 1, 'vorbei'], [0, 3, 'vorbei']]) {
+  for (const [x, y, why] of [[1.5, 1, 'netz'], [2.2, 1, 'pfosten'], [0, 2.72, 'pfosten'], [3, 1, 'vorbei'], [0, 3, 'vorbei']]) {
     const g = E.create(1); shoot(g, 0, 1); const before = g.state.score;
     const miss = shoot(g, x, y).find((e) => e.type === 'miss');
     assert.equal(miss.why, why); assert.equal(miss.lost, 1); assert.equal(g.state.streak, 0); assert.equal(g.state.multi, 1); assert.equal(g.state.score, before);
@@ -71,13 +71,17 @@ test('wer besser zielt, hält länger durch', () => {
   assert.ok(beginner > 30 && beginner < good && good < top && top < 300, [beginner, good, top].join(' / '));
 });
 
-test('Entfernung wechselt nach jedem Treffer und alle vier kommen vor', () => {
+test('Entfernung wechselt nach jedem Treffer und alle sechs kommen vor', () => {
   for (const seed of [1, 7, 99, 123456]) {
     const d = Array.from({ length: 60 }, (_, n) => E.setup(seed, n).dist);
     assert.deepEqual(d.slice(0, 2), [16, 16]);
     for (let i = 2; i < 60; i++) assert.notEqual(d[i], d[i - 1], 'Start ' + seed + ', Schuss ' + i);
-    assert.equal(new Set(d).size, 4);
+    assert.equal(new Set(d).size, 6);
   }
+});
+test('Fernschuss: einmal je Stunde, freie Bahn, füllt den Rausch', () => {
+  for (const mod of ['', 'voll', 'weit']) for (let n = 0; n < 60; n++) { const a = E.setup(5, n, mod); assert.equal(a.dist > 25, n % 6 === 3); if (a.dist > 25) { assert.equal(a.blocks.length, 0); const t = a.targets; for (const o of t) assert.ok(Math.abs(o.cx) + o.r <= E.GOAL.half && o.cy + o.r <= E.GOAL.height); if (t.length > 1) assert.ok(Math.abs(t[0].cx - t[1].cx) > t[0].r + t[1].r); } }
+  const g = E.create(1); Object.assign(g.state, { dist: 50, targets: [target('shot', 0, 1)], blocks: [], high: 40 }); g.shoot(0, 1, 0, 0.5); const out = []; while (g.state.shot) out.push(...g.step(1 / 120)); assert.ok(out[0].far); assert.equal(g.state.score, 800); assert.ok(g.state.high > 60);
 });
 test('Weitschüsse geben Bonus und fliegen länger', () => {
   const run = (dist) => { const g = E.create(1); Object.assign(g.state, { dist, targets: [target('shot', 0, 1)], blocks: [], high: 100 }); g.shoot(0.35, 1, 0, 0.5); let t = 0; while (g.state.shot) { g.step(1 / 120); t++; } return [g.state.score, t]; };
@@ -107,5 +111,5 @@ test('Die Nacht wird messbar schwerer und der Chef steht am Ende jeder Stunde ab
   for (let n = 0; n < 60; n++) assert.equal(E.setup(5, n).blocks.some((b) => b.type === 'boss'), n >= 12 && n % 6 === 5);
 });
 test('Regeln im Wochen-Cup wirken', () => {
-  for (let n = 1; n < 40; n++) { assert.ok(E.setup(3, n, 'weit').dist >= 20); assert.ok(E.setup(3, n, 'voll').blocks.length); assert.ok(E.setup(3, n, 'tempo').targets.every((o) => o.ax)); assert.ok(E.setup(3, n, 'klein').targets[0].r < E.setup(3, n).targets[0].r); }
+  for (let n = 1; n < 40; n++) { assert.ok(E.setup(3, n, 'weit').dist >= 20); assert.ok(E.isFar(n) || E.setup(3, n, 'voll').blocks.length); assert.ok(E.setup(3, n, 'tempo').targets.every((o) => o.ax)); assert.ok(E.setup(3, n, 'klein').targets[0].r < E.setup(3, n).targets[0].r); }
 });
