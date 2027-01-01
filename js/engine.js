@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
 
-  const GOAL = { half: 2.2, height: 2.7, dist: 8 };
+  const GOAL = { half: 2.65, height: 2.4, dist: 8 };
   const BALL = 0.17;
   const RULES = {
     streakPerMulti: 3, maxMulti: 8,
@@ -75,25 +75,25 @@
     const r = rng(seed + n * 7919), h = hourFor(n), far = isFar(n), dist = far ? farDist(n) : mod === 'weit' ? (n % 2 ? 25 : 20) : distFor(seed, n), boss = h > 2 && n % RULES.hitsPerHour === RULES.hitsPerHour - 1, targets = [], blocks = [];
     const count = n < 2 || far ? 1 : Math.min(3, 1 + Math.floor(r() * (h > 1 ? 2.6 : 1.7)));
     const pool = SUBSTANCES.filter((k) => KINDS[k].from <= h);
-    const slots = (far ? [-1.1, 1.1] : [-1.42, 0, 1.42]).sort(() => r() - 0.5);
+    const slots = (far ? [-1.4, 1.4] : [-1.8, 0, 1.8]).sort(() => r() - 0.5);
     const water = n > 3 && (r() < 0.3 || n % 4 === 3);   // spätestens jede vierte Aufstellung bringt Wasser
     for (let i = 0; i < count + (water ? 1 : 0) && i < 3; i++) {
       const isWater = water && i === 0;
       const kind = isWater ? 'water' : n < 3 ? ['shot', 'pill', 'coke'][n] : pool[Math.floor(r() * pool.length)];
       const moves = (h > 1 && r() < Math.min(0.95, 0.2 + h * 0.12)) || (mod === 'tempo' && n > 0);
       const rad = Math.max(0.27, 0.445 - h * 0.017) * DISTS[dist].size * (mod === 'klein' ? 0.84 : 1);
-      const x = n === 0 ? 0 : slots[i] + (r() - 0.5) * 0.3, y = n === 0 ? 1.1 : far ? 0.9 + r() * 0.9 : 0.55 + r() * 1.55;
+      const x = n === 0 ? 0 : slots[i] + (r() - 0.5) * 0.3, y = n === 0 ? 1.1 : far ? 0.85 + r() * 0.65 : 0.55 + r() * 1.25;
       const solo = count + (water ? 1 : 0) === 1;
-      targets.push({ id: n * 10 + i, kind, cx: x, cy: y, r: rad, ax: moves ? (solo ? (far ? 0.6 : 0.9) : 0.24) : 0, ay: moves && r() < 0.5 ? 0.3 : 0, w: (0.9 + h * 0.17 + r() * 0.6) * (mod === 'tempo' ? 1.3 : 1), ph: r() * 6.28, x, y });
+      targets.push({ id: n * 10 + i, kind, cx: x, cy: y, r: rad, ax: moves ? (solo ? (far ? 0.7 : 1.2) : 0.32) : 0, ay: moves && r() < 0.5 ? 0.3 : 0, w: (0.9 + h * 0.17 + r() * 0.6) * (mod === 'tempo' ? 1.3 : 1), ph: r() * 6.28, x, y });
     }
     // Hindernisse: ab 0 Uhr, aber immer wieder auch freie Schüsse
-    if (boss) blocks.push({ id: n * 10, type: 'boss', z: 6.4, cx: 0, ax: 1.15, w: 0.75 + h * 0.09, ph: r() * 6.28, x: 0, y: 0, half: 0.5, top: 2.1, r: 0.33 });
+    if (boss) blocks.push({ id: n * 10, type: 'boss', z: 6.4, cx: 0, ax: 1.4, w: 0.75 + h * 0.09, ph: r() * 6.28, x: 0, y: 0, half: 0.5, top: 2.1, r: 0.33 });
     else if (!far && (h > 1 || mod === 'voll') && (r() < Math.min(0.92, 0.36 + h * 0.08) || mod === 'voll')) {
       const many = (h > 3 || (mod === 'voll' && h > 1)) && r() < Math.min(0.75, h * 0.09) ? (h > 6 && r() < 0.35 ? 3 : 2) : 1;
       for (let i = 0; i < many; i++) {
         const x = r(), type = x < 0.45 ? 'guard' : x < 0.78 ? 'dancer' : 'mirrorball';
         const side = many > 1 ? (i % 2 ? 1 : -1) : r() < 0.5 ? -1 : 1;
-        blocks.push({ id: n * 10 + i, type, z: type === 'mirrorball' ? 5.8 : 4.6 + i * 0.9, cx: side * (0.35 + r() * 0.65), ax: type === 'guard' ? (h > 3 ? 0.5 : 0) : type === 'dancer' ? 0.35 : 1.3, w: type === 'mirrorball' ? 1.7 : 0.9 + h * 0.06, ph: r() * 6.28, x: 0, y: type === 'mirrorball' ? 1.55 : 0, half: type === 'guard' ? 0.36 : 0.27, top: type === 'guard' ? 1.92 : 1.75, r: 0.33 });
+        blocks.push({ id: n * 10 + i, type, z: type === 'mirrorball' ? 5.8 : 4.6 + i * 0.9, cx: side * (0.35 + r() * 0.95), ax: type === 'guard' ? (h > 3 ? 0.5 : 0) : type === 'dancer' ? 0.35 : 1.3, w: type === 'mirrorball' ? 1.7 : 0.9 + h * 0.06, ph: r() * 6.28, x: 0, y: type === 'mirrorball' ? 1.55 : 0, half: type === 'guard' ? 0.36 : 0.27, top: type === 'guard' ? 1.92 : 1.75, r: 0.33 });
       }
     }
     return { targets, blocks, dist };

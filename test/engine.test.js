@@ -27,7 +27,7 @@ test('alle 3 Treffer steigt der Multiplikator, höchstens auf 8', () => {
   assert.equal(E.multiFor(21), 8); assert.equal(E.multiFor(500), 8);
 });
 test('jeder Fehlschuss beendet die Serie: Netz, Pfosten, vorbei', () => {
-  for (const [x, y, why] of [[1.5, 1, 'netz'], [2.2, 1, 'pfosten'], [0, 2.72, 'pfosten'], [3, 1, 'vorbei'], [0, 3, 'vorbei']]) {
+  for (const [x, y, why] of [[1.5, 1, 'netz'], [2.65, 1, 'pfosten'], [0, 2.42, 'pfosten'], [3.4, 1, 'vorbei'], [0, 3, 'vorbei']]) {
     const g = E.create(1); shoot(g, 0, 1); const before = g.state.score;
     const miss = shoot(g, x, y).find((e) => e.type === 'miss');
     assert.equal(miss.why, why); assert.equal(miss.lost, 1); assert.equal(g.state.streak, 0); assert.equal(g.state.multi, 1); assert.equal(g.state.score, before);

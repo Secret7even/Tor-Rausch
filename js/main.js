@@ -99,7 +99,7 @@
     // Aus der Spur wird die Schussart: ausgeholt, Schlangenlinie, Bogen, langsam oder sehr schnell
     const low = sw.p.reduce((m, q, i) => (q.y > sw.p[m].y ? i : m), 0), o = sw.p[low], back = o.y - a.y > 24 && Math.hypot(z.x - o.x, z.y - o.y) > 40, from = back ? o : a, ux = z.x - from.x, uy = z.y - from.y, l = Math.hypot(ux, uy) || 1;
     let hi = 0, lo = 0, first = 0; for (const q of sw.p.slice(back ? low : 0)) { const d = (ux * (q.y - from.y) - uy * (q.x - from.x)) / l; if (!first && Math.abs(d) > l * 0.06) first = Math.sign(d); hi = Math.max(hi, d); lo = Math.min(lo, d); }
-    let dev = hi > -lo ? hi : lo, style = 'schuss'; if (Math.abs(dev) < l * 0.05) dev = 0; let bend = dev / px * 1.7;
+    let dev = hi > -lo ? hi : lo, style = 'schuss'; if (Math.abs(dev) < l * 0.05) dev = 0; let bend = dev / Math.max(px, H * 0.09) * 1.7;
     if (back) { style = 'aufsetzer'; bend = 0; }
     else if (hi > l * 0.06 && lo < -l * 0.06) { style = 'flatter'; bend = first; }
     else if (Math.abs(bend) > 0.4) style = 'effet';
@@ -125,7 +125,7 @@
     if (e.code === 'Escape' && !e.target.matches('input')) { if (mode === 'play') pause(); else if (mode === 'paused') resume(); else if (mode === 'menu' && $('menu').hidden) go($('rules').hidden ? 'menu' : 'settings'); return; }
     if (mode !== 'play' || e.target !== over) return; const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.code];
     if (d && game.state.pull) { e.preventDefault(); pullX = Math.min(1, pullX + 0.09); pullAt = t; SND.pull(true); tell(game.pull(pullX)); }
-    else if (d) { e.preventDefault(); aim = aim || { x: 0, y: 1, bend: 0, power: 0.7 }; aim.x = Math.max(-2.4, Math.min(2.4, aim.x + d[0] * 0.14)); aim.y = Math.max(0.2, Math.min(2.6, aim.y + d[1] * 0.12)); }
+    else if (d) { e.preventDefault(); aim = aim || { x: 0, y: 1, bend: 0, power: 0.7 }; aim.x = Math.max(-2.8, Math.min(2.8, aim.x + d[0] * 0.14)); aim.y = Math.max(0.2, Math.min(2.6, aim.y + d[1] * 0.12)); }
     else if (e.code === 'KeyA' || e.code === 'KeyD') { aim = aim || { x: 0, y: 1, bend: 0, power: 0.7 }; aim.bend = Math.max(-1.4, Math.min(1.4, aim.bend + (e.code === 'KeyA' ? -0.35 : 0.35))); }
     else if (e.code === 'KeyW') { aim = aim || { x: 0, y: 1, bend: 0, power: 0.7 }; const l = Object.keys(E.STYLES).filter((k) => k !== 'effet'); aim.style = l[(l.indexOf(aim.style || 'schuss') + 1) % l.length]; }
     else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { SND.wake(); shoot(aim || { x: 0, y: 1, bend: 0, power: 0.7 }); } }

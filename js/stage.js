@@ -1,7 +1,7 @@
 /* TOR-RAUSCH – Bühne: setzt die gemalte Welt zusammen und bewegt sie. Rechnet in Punkten eines Bildschirms von rund 390 x 620. */
 (function (root) {
   'use strict';
-  const { TAU, SIGN, GRAF, GELB, INK, hazard, splat, logo, pole, TINT, PLACES, lerp, cl, rng, shade, circ, oval, rect, poly, line, lg, glow, text, man, guest, disc, ball } = root.TR_WORLD, E = root.TR_ENGINE, G = E.GOAL;
+  const { TAU, PROPS, SIGN, GRAF, GELB, INK, hazard, splat, logo, pole, TINT, PLACES, lerp, cl, rng, shade, circ, oval, rect, poly, line, lg, glow, text, man, guest, disc, ball } = root.TR_WORLD, E = root.TR_ENGINE, G = E.GOAL;
 
   const SCENES = [   // Outfits der Spielfigur; die Kennungen stammen noch aus alten Spielständen
     { id: 'keller', name: 'Rotes Trikot', text: 'Rücken frei für die 18.', price: 0, a: '#ff4a62', wear: { shirt: '#d92b3a', ink: '#ffffff', leg: '#23222e', side: '#ffffff', tee: 1, cap: null, skin: '#c98d62', hair: '#2a1a12' } },
@@ -50,16 +50,16 @@
     { id: 'blitze', name: 'Blitze', text: 'Schlägt ein.', level: 9, cols: ['#cfe8ff', '#8a9bff'], shape: 'bolt' },
   ];
 
-  const S0 = 195, FAR = { 11: 0.42, 16: 0.4, 20: 0.355, 25: 0.31, 35: 0.235, 50: 0.18 }, FMIN = 0.75, FMINF = 0.44, DENS = 0.6, WEIT = 100;   // Punkte je Meter am Ball; Maßstab an der Torlinie je Entfernung
+  const S0 = 160, M0 = 78, FAR = { 11: 0.375, 16: 0.34, 20: 0.305, 25: 0.27, 35: 0.22, 50: 0.17 }, MENU = 0.4, FMIN = 0.55, FMINF = 0.34, DENS = 0.8, DENSF = 0.46, WEIT = 100;   // Punkte je Meter am Ball; Maßstab an der Torlinie je Entfernung
   let gs = 0.4, f = 1, gyNow = 440;   // gs = Maßstab jetzt, f = Größe der Welt gegenüber 16 Metern
   let cv, X, W = 390, H = 844, sc = 1, dpr = 1, cap = 2, cx = 195, by = 675, gy = 440, hor = 266, camY = 2.23, V = {}, VF = {}, dens = 1;   // VF = Maße der weiten Ansicht für Fernschüsse, dens = Auflösung beim Vorabmalen
   let look = { s: SCENES[0], b: BALLS[0], trail: TRAILS[0], goal: GOALS[0], jubel: JUBEL[0] }, lvl = 1, baked = [], sprites = {}, order = [0], at = 0, night = null, place = 0, old = -1, fade = 0;
   let booms = [], push = 0, glitch = 0, flash = 0, parts = [], waves = [], tail = [], kick = 0, rip = null, cheer = 0, shake = 0, run = 0, spin = 0.35, drop = null, slow = 0, born = new Map(), mood = 'shot', force = 0;
   const scaleAt = (z) => S0 / (1 + (1 / gs - 1) * Math.abs(z) / G.dist);
-  const zoomTo = (v) => { gs = v; f = gs / 0.4; gyNow = hor + camY * S0 * gs; };
+  const zoomTo = (v) => { gs = v; f = gs * S0 / M0; gyNow = hor + camY * S0 * gs; };
   // Alles hinter der Torlinie wird für 16 Meter gemalt und um den Fluchtpunkt skaliert, so gleitet die Kamera ohne Neuzeichnen
   const world = () => { X.save(); X.translate(cx, hor); X.scale(f, f); X.translate(-cx, -hor); };
-  const P0 = (x, y, z) => { const q = S0 / (1 + 1.5 * z / G.dist); return [cx + x * q, hor + (camY - y) * q, q]; };
+  const P0 = (x, y, z) => { const q = 2.5 * M0 / (1 + 1.5 * z / G.dist); return [cx + x * q, hor + (camY - y) * q, q]; };
   const P = (x, y, z) => { const s = scaleAt(z); return [cx + x * s, hor + (camY - y) * s, s]; };
   const canvas = (w, h, draw) => { const c = document.createElement('canvas'), z = dpr * sc * dens; c.width = Math.max(1, Math.ceil(w * z)); c.height = Math.max(1, Math.ceil(h * z)); const x = c.getContext('2d'); x.scale(z, z); x.lineJoin = x.lineCap = 'round'; draw(x); return { c, w, h }; };
   // Schwarzer Umriss wie bei gesprühten Figuren
@@ -87,7 +87,7 @@
     const w = innerWidth, h = innerHeight; if (!w || !h || !cv) return;
     sc = Math.min(w / 390, h / 620); W = w / sc; H = h / sc; dpr = Math.min(cap, devicePixelRatio || 1, Math.sqrt(2.6e6 / (w * h)));
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    cx = W / 2; by = H * 0.8; gy = H * 0.52 + 20; camY = (by + 26 - gy) / (0.6 * S0); hor = by + 26 - camY * S0; zoomTo(gs); const view = (q) => { const WW = W / q + 24; return { W: WW, H: hor + (H - hor) / q + 12, cx: WW / 2, gy, hor, TM: hor / q - hor + 12, n: Math.min(60, Math.ceil(W / q / 42) + 1) }; }; V = view(FMIN); VF = view(FMINF);
+    cx = W / 2; by = H * 0.8; gy = H * 0.52 + 20; camY = (by + 26 - gy) / (S0 - M0); hor = by + 26 - camY * S0; zoomTo(gs); const view = (q) => { const WW = W / q + 24; return { W: WW, H: hor + (H - hor) / q + 12, cx: WW / 2, gy, hor, TM: hor / q - hor + 12, n: Math.min(60, Math.ceil(W / q / 42) + 1) }; }; V = view(FMIN); VF = view(FMINF);
     baked = []; sprites = {}; pa = null; old = -1; fade = 0; bake(place);
   }
   const toScreen = (x, y, z) => { const p = P(x, y, z); return { x: p[0] * sc, y: p[1] * sc }; };
@@ -95,26 +95,30 @@
 
   /* ---------- Vorab malen: der nächste Ort entsteht, während der Ball ruht ---------- */
   function bake(key) {   // ab WEIT: derselbe Ort in der weiten Ansicht
-    if (baked[key]) return; const i = key % WEIT, v = key < WEIT ? V : VF, pl = PLACES[i], WW = v.W, TM = v.TM; dens = key < WEIT ? 1 : DENS;
+    if (baked[key]) return; const i = key % WEIT, v = key < WEIT ? V : VF, pl = PLACES[i], WW = v.W, TM = v.TM; dens = key < WEIT ? DENS : DENSF;
     const bg = canvas(WW, TM + v.H, (c) => {
       c.save(); c.translate(0, TM); pl.paint(c, v, rng(i + 3)); c.globalAlpha = 1; const mid = WW / 2;
-      const dark = c.createRadialGradient(mid, gy - 110, 120, mid, gy - 110, 460); dark.addColorStop(0, '#00000000'); dark.addColorStop(0.45, '#00000028'); dark.addColorStop(1, '#00000094'); rect(c, 0, -TM, WW, gy + TM, dark); c.globalCompositeOperation = 'multiply'; rect(c, 0, -TM, WW, TM + v.H, pl.licht); c.globalCompositeOperation = 'source-over';
+      const dark = c.createRadialGradient(mid, gy - 110, 200, mid, gy - 110, 720); dark.addColorStop(0, '#00000000'); dark.addColorStop(0.4, '#00000018'); dark.addColorStop(1, '#00000080'); rect(c, 0, -TM, WW, gy + TM, dark); c.globalCompositeOperation = 'multiply'; rect(c, 0, -TM, WW, TM + v.H, pl.licht); c.globalCompositeOperation = 'source-over';
+      // Strahler am Boden: farbiges Licht wandert die Wand hoch
+      c.save(); c.globalCompositeOperation = 'lighter'; for (const m of [-1, 1]) for (const q of [252, 366, 490, 640]) { const x = mid + m * q; c.fillStyle = lg(c, 0, gy - 20, 0, gy - 285, pl.akzent + '78', pl.akzent + '30', pl.akzent + '00'); c.beginPath(); c.moveTo(x - 10, gy - 14); c.lineTo(x + 10, gy - 14); c.lineTo(x + 58, gy - 285); c.lineTo(x - 58, gy - 285); c.fill(); c.fillStyle = lg(c, 0, gy - 20, 0, gy - 210, pl.akzent + '50', pl.akzent + '00'); c.beginPath(); c.moveTo(x - 6, gy - 14); c.lineTo(x + 6, gy - 14); c.lineTo(x + 30, gy - 210); c.lineTo(x - 30, gy - 210); c.fill(); } c.restore();
       // Flutlicht: zwei Masten, harte Kegel auf Tor und Platz
-      for (const m of [-1, 1]) { const x = mid + m * 172, y = gy - 296; c.save(); c.globalCompositeOperation = 'lighter'; for (const [k, al] of [[1, '1e'], [0.6, '24']]) { c.fillStyle = lg(c, x, y, mid - m * 20, gy + 120, pl.licht + al, pl.licht + '00'); c.beginPath(); c.moveTo(x - 16, y + 8); c.lineTo(x + 16, y + 8); c.lineTo(mid - m * 30 + 190 * k, gy + 130); c.lineTo(mid - m * 30 - 190 * k, gy + 130); c.fill(); } c.restore(); pole(c, x + m * 6, y, 5, gy - y, '#4a4a4d'); rect(c, x - 23, y - 17, 46, 31, INK, 2); for (let a = 0; a < 3; a++) for (let q = 0; q < 2; q++) { rect(c, x - 20 + a * 14, y - 14 + q * 13, 12, 11, '#fffbe8', 2); rect(c, x - 20 + a * 14, y - 9 + q * 13, 12, 1, '#c9c2a4'); } c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, y, 74, pl.licht, '78'); c.restore(); }
+      for (const m of [-1, 1]) { const x = mid + m * 196, y = gy - 296; c.save(); c.globalCompositeOperation = 'lighter'; for (const [k, al] of [[1, '1e'], [0.6, '24']]) { c.fillStyle = lg(c, x, y, mid - m * 20, gy + 120, pl.licht + al, pl.licht + '00'); c.beginPath(); c.moveTo(x - 16, y + 8); c.lineTo(x + 16, y + 8); c.lineTo(mid - m * 30 + 190 * k, gy + 130); c.lineTo(mid - m * 30 - 190 * k, gy + 130); c.fill(); } c.restore(); pole(c, x + m * 6, y, 5, gy - y, '#4a4a4d'); rect(c, x - 23, y - 17, 46, 31, INK, 2); for (let a = 0; a < 3; a++) for (let q = 0; q < 2; q++) { rect(c, x - 20 + a * 14, y - 14 + q * 13, 12, 11, '#fffbe8', 2); rect(c, x - 20 + a * 14, y - 9 + q * 13, 12, 1, '#c9c2a4'); } c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, y, 74, pl.licht, '78'); c.restore(); }
       c.restore(); const z = dpr * sc * dens; c.drawImage(c.canvas, 0, Math.ceil((TM + 1) * z), c.canvas.width, 1, 0, 0, WW, TM + 2);   // Himmel oder Decke nach oben verlängern
     });
     const fans = [0, 1, 2, 3, 4, 5, 6, 7].map((j) => { const f = { ...guest(i * 3 + j), air: 1 }; return [['', 'hold', 'dance', '', 'up', '', 'smoke', 'dance'][j], 'up'].map((pose, up) => inked(62, 76, (c) => man(c, 31, 122, 92, { ...f, pose, happy: up || j % 3 === 0, look: j % 2 ? 0.6 : -0.6, stick: '#fff4b0' }), 1.3)); });
     const cast = pl.cast.map(([side, k]) => ({ side, s: inked(110, 132, (c) => man(c, 44, 166, 138, { ...k, air: 1 }), 1.7) }));
     // Absperrgitter, hier und da ein Banner
     const board = canvas(WW, 56, (c) => { const mid = WW / 2, w = 94, tube = (...p) => { line(c, 5.4, INK, ...p); line(c, 3, '#8f9093', ...p); line(c, 1, '#d5d5d2', ...p.map((q, n) => q - 0.7)); }; rect(c, 0, 22, WW, 31, lg(c, 0, 22, 0, 53, '#0a0a0a90', '#0a0a0af0')); for (let x = mid % w - w, n = Math.round(-mid / w) - 1; x < WW + w; x += w, n++) { for (let a = x + 9; a < x + w - 4; a += 9) { line(c, 2.8, INK, a, 8, a, 46); line(c, 1.5, '#a5a6a8', a, 8, a, 46); } tube(x + 2, 52, x + 2, 9, x + 6, 5, x + w - 6, 5, x + w - 2, 9, x + w - 2, 52); tube(x + 2, 46, x + w - 2, 46); if (Math.abs(n) % 3 === 2) { rect(c, x + 7, 12, w - 14, 27, GELB); hazard(c, x + 7, 35, w - 14, 5, 5); c.font = '17px ' + GRAF; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK; c.fillText('TOR-RAUSCH', x + w / 2, 24, w - 20); } } });
-    dens = 1; baked[key] = { bg, fans, cast, board, v };
+    dens = 1; 
+    dens = key < WEIT ? DENS : DENSF; const stuff = canvas(WW, 190, (c) => { for (const [id, x, f] of pl.props) PROPS[id](c, WW / 2 + x, 140, rng(4), f); }); dens = 1;
+    baked[key] = { bg, fans, cast, board, stuff, fire: pl.props.filter((p) => p[0] === 'tonne').map((p) => p[1]), v };
   }
-  const drop1 = (i) => { const b = baked[i]; if (!b) return; for (const q of [b.bg, b.board, ...b.fans.flat(), ...b.cast.map((c) => c.s)]) q.c.width = q.c.height = 1; baked[i] = null; };   // Speicher freigeben
-  const scenery = (b) => stamp(b.bg, cx - b.v.W / 2, -b.v.TM), fence = (b) => stamp(b.board, cx - b.v.W / 2, gy - 51);
+  const drop1 = (i) => { const b = baked[i]; if (!b) return; for (const q of [b.bg, b.board, b.stuff, ...b.fans.flat(), ...b.cast.map((c) => c.s)]) q.c.width = q.c.height = 1; baked[i] = null; };   // Speicher freigeben
+  const scenery = (b) => stamp(b.bg, cx - b.v.W / 2, -b.v.TM), fence = (b) => { stamp(b.board, cx - b.v.W / 2, gy - 51); stamp(b.stuff, cx - b.v.W / 2, gy - 128); };
 
   /* ---------- Einzelteile ---------- */
   /* Tor mit Tiefe: Rückwand, Seiten und Dach aus Wabennetz. Alles in den Maßen von 16 Metern. */
-  const corners = () => { const H1 = G.half + 0.03, a = P0(-H1, 0, 8), b = P0(H1, G.height + 0.03, 8), c = P0(-H1 + 0.06, 0, 9.7), d = P0(H1 - 0.06, 2.15, 9.7); return { l: a[0], r: b[0], t: b[1], bo: a[1], L: c[0], R: d[0], T: d[1], B: c[1] }; };
+  const corners = () => { const H1 = G.half + 0.03, a = P0(-H1, 0, 8), b = P0(H1, G.height + 0.03, 8), c = P0(-H1 + 0.06, 0, 9.7), d = P0(H1 - 0.06, 1.9, 9.7); return { l: a[0], r: b[0], t: b[1], bo: a[1], L: c[0], R: d[0], T: d[1], B: c[1] }; };
   function mesh(c, A, B, C, D, nx, ny, bend) {   // Waben zwischen vier Ecken: A oben links, B oben rechts, C unten rechts, D unten links
     const at = (u, v) => { u = cl(u, 0, 1); v = cl(v, 0, 1); const x = lerp(lerp(A[0], B[0], u), lerp(D[0], C[0], u), v), y = lerp(lerp(A[1], B[1], u), lerp(D[1], C[1], u), v), e = bend ? bend(x, y) : null; return e ? [x + e[0], y + e[1]] : [x, y]; };
     c.beginPath(); for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = (i + (j % 2) * 0.5) / nx, v = j / ny, p = at(u, v + 0.3 / ny), q = at(u, v + 0.7 / ny), l = at(u - 0.5 / nx, v + 1 / ny), m = at(u + 0.5 / nx, v + 1 / ny); c.moveTo(...p); c.lineTo(...q); c.moveTo(...l); c.lineTo(...q); c.lineTo(...m); } c.stroke();
@@ -122,8 +126,8 @@
   function net(c, bend, k) {
     if (!bend) { c.beginPath(); c.moveTo(k.l, k.bo); c.lineTo(k.L, k.B); c.lineTo(k.R, k.B); c.lineTo(k.r, k.bo); c.closePath(); c.fillStyle = '#00000070'; c.fill(); rect(c, k.l, k.t, k.r - k.l, k.B - k.t, lg(c, 0, k.t, 0, k.B, '#00000048', '#0000007a')); }
     const rope = (w, hell, ...a) => { c.lineWidth = w + 1; c.strokeStyle = '#00000070'; mesh(c, ...a); c.lineWidth = w; c.strokeStyle = hell; mesh(c, ...a); };
-    rope(0.9, '#c9c7c070', [k.l, k.t], [k.r, k.t], [k.R, k.T], [k.L, k.T], 24, 5); for (const [a, b] of [[k.l, k.L], [k.r, k.R]]) rope(0.9, '#c9c7c070', [a, k.t], [b, k.T], [b, k.B], [a, k.bo], 2, 13);
-    rope(1.1, '#e9e6deb8', [k.L, k.T], [k.R, k.T], [k.R, k.B], [k.L, k.B], 21, 12, bend);
+    rope(0.9, '#c9c7c070', [k.l, k.t], [k.r, k.t], [k.R, k.T], [k.L, k.T], 30, 5); for (const [a, b] of [[k.l, k.L], [k.r, k.R]]) rope(0.9, '#c9c7c070', [a, k.t], [b, k.T], [b, k.B], [a, k.bo], 2, 13);
+    rope(1.1, '#e9e6deb8', [k.L, k.T], [k.R, k.T], [k.R, k.B], [k.L, k.B], 26, 11, bend);
     c.lineJoin = 'round'; for (const [w, q] of [[5, INK], [2.8, '#77787b']]) { c.lineWidth = w; c.strokeStyle = q; c.beginPath(); c.moveTo(k.l, k.bo); c.lineTo(k.L, k.B); c.lineTo(k.R, k.B); c.lineTo(k.r, k.bo); c.moveTo(k.L, k.B); c.lineTo(k.L, k.T); c.lineTo(k.l, k.t); c.moveTo(k.R, k.B); c.lineTo(k.R, k.T); c.lineTo(k.r, k.t); c.stroke(); }
   }
   /* Stahlrohr, geschweißte Ecken, schwarz-gelbe Markierung. Acht Felder in der Latte füllen sich mit dem Multiplikator. */
@@ -159,9 +163,14 @@
   }
   const star = (x, y, r) => { X.fillStyle = '#ffffff'; X.beginPath(); for (let i = 0; i < 8; i++) { const q = i % 2 ? r * 0.2 : r, a = i / 8 * TAU; X.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } X.fill(); };
   const player = () => ({ ...look.s.wear, back: 1, name: 'RAUSCH' });
+  // Feuer in den Tonnen: drei Zungen und ein warmer Schein, der ruhig flackert
+  function fire(b, t) {
+    for (const q of b.fire) { const x = cx + q, y = gy - 42, k = 1 + Math.sin(t * 9 + q) * 0.08 + Math.sin(t * 5.3 + q) * 0.08, g = sprite('glut', 200, 200, (c) => glow(c, 100, 100, 100, '#ff8a20', 'b0')); X.globalCompositeOperation = 'lighter'; X.globalAlpha = 0.55 + 0.1 * k; stamp(g, x - 120 * k, y - 20 - 120 * k, 1.2 * k); X.globalAlpha = 1; X.globalCompositeOperation = 'source-over';
+      for (const [w, h, col] of [[17, 52, '#e8480c'], [12, 38, '#ff9a10'], [7, 23, '#ffe680']]) { const s = Math.sin(t * 7 + q + h) * 5, e = h * k; X.fillStyle = col; X.beginPath(); X.moveTo(x - w, y + 2); X.quadraticCurveTo(x - w * 1.1, y - e * 0.45, x - w * 0.35 + s * 0.4, y - e * 0.62); X.quadraticCurveTo(x - w * 0.1, y - e * 0.7, x + s, y - e); X.quadraticCurveTo(x + w * 0.3, y - e * 0.66, x + w * 0.55 + s * 0.3, y - e * 0.5); X.quadraticCurveTo(x + w * 1.15, y - e * 0.3, x + w, y + 2); X.fill(); } }
+  }
   function crowd(b, t, beat) {   // Gäste hinter der Bande, sie hüpfen auf den Takt
     const on = cheer > 0, count = b.v.n; for (let i = 0; i < count; i++) { const f = b.fans[(i * 3 + 1) % 8][on ? 1 : 0], x = cx + (i - (count - 1) / 2) * 41 + Math.sin(i * 9) * 7, up = (on ? 13 : 1.4) * Math.abs(Math.sin(beat * Math.PI * 0.5 + i * 0.9)); stamp(f, x - 31, gy - 98 + (i % 3) * 5 - up); }
-    for (const q of b.cast) stamp(q.s, (q.side === 'l' ? cx - 150 : cx + 146) - 44, gy - 150 + Math.sin(t * 1.6 + (q.side === 'l' ? 0 : 2)) * 1.2);
+    for (const q of b.cast) stamp(q.s, (q.side === 'l' ? cx - 168 : cx + 164) - 44, gy - 150 + Math.sin(t * 1.6 + (q.side === 'l' ? 0 : 2)) * 1.2);
   }
 
   /* ---------- Ereignisse ---------- */
@@ -170,14 +179,14 @@
     if (e.type === 'shot') push = 1;
     if (e.type === 'over') { flash = 0; glitch = 1; }
     if (e.type === 'pull') { kick = 1; waves.push({ x: cx, y: gy - 90, t: 0, r: 330, c: '#ffffff' }); burst(cx, by - 80, ['#ffffff', GELB], 60, 340); flash = 0.7; cheer = 1; }
-    if (e.type === 'hit') { const [x, y, s] = P(e.x, e.y, 8); kick = e.bull ? 1 : 0.6; cheer = e.far ? 1.8 : 1; if (e.far) { flash = 1; kick = 1; } const ju = look.jubel; booms.push({ x, y, t: 0, r: e.bull ? 120 : 82, a: Math.random() * 6 }); if (e.multiUp) flash = 1; burst(x, y, [GELB, INK, '#ffffff', GELB, TINT[e.kind]], ju.shape ? 16 : e.bull ? 54 : 32, e.bull ? 330 : 240); if (ju.shape) burst(x, y, ju.cols, e.bull ? 26 : 15, e.bull ? 330 : 250, ju.shape); waves.push({ x, y, t: 0, r: e.bull ? 170 : 110, c: GELB }); rip = { x, y, t: 1 }; drop = { x, y, s, vx: (Math.random() - 0.5) * 50, vy: -60, floor: gyNow }; }
+    if (e.type === 'hit') { const [x, y, s] = P(e.x, e.y, 8); kick = e.bull ? 1 : 0.6; cheer = e.far ? 1.8 : 1; if (e.far) { flash = 1; kick = 1; } const ju = look.jubel; booms.push({ x, y, t: 0, r: e.bull ? 92 : 64, a: Math.random() * 6 }); if (e.multiUp) flash = 1; burst(x, y, [GELB, INK, '#ffffff', GELB, TINT[e.kind]], ju.shape ? 16 : e.bull ? 54 : 32, e.bull ? 330 : 240); if (ju.shape) burst(x, y, ju.cols, e.bull ? 26 : 15, e.bull ? 330 : 250, ju.shape); waves.push({ x, y, t: 0, r: e.bull ? 135 : 88, c: GELB }); rip = { x, y, t: 1 }; drop = { x, y, s, vx: (Math.random() - 0.5) * 50, vy: -60, floor: gyNow }; }
     if (e.type === 'miss') { const [x, y, s] = P(e.x, e.y, e.z), hard = e.why !== 'netz' && e.why !== 'vorbei', side = Math.sign(e.x) || 1; shake = hard ? 1 : 0.5; glitch = 1; if (e.why === 'netz') rip = { x, y, t: 1 }; if (hard) burst(x, y, ['#e9e6de', '#8f9093'], 12, 130); drop = { x, y, s, vx: hard ? (Math.random() - 0.5) * 190 : side * (e.why === 'vorbei' ? 60 : 10), vy: hard ? -150 : -30, floor: P(0, 0, e.z)[1] }; }
   }
 
   /* ---------- Bild ---------- */
   function choose(s, t) {   // Alle drei Treffer ein neuer Ort, jede Nacht anders gemischt
     if (s !== night || order.length !== open().length) { night = s; if (s || order.length !== open().length) { const now = place % WEIT; order = open(); if (!order.includes(now)) order[0] = now; for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } order.splice(order.indexOf(now), 1); order.unshift(now); } }
-    at = (s ? Math.floor(s.hits / 3) : Math.floor(t / 6)) % order.length; const own = (h) => order[Math.floor(h / 3) % order.length] + (E.isFar(h) ? WEIT : 0), next = s ? order[at] + (E.isFar(s.hits) || gs < 0.3 ? WEIT : 0) : order[at], soon = s ? own(E.isFar(s.hits) ? s.hits + 1 : (Math.floor(s.hits / 3) + 1) * 3) : order[(at + 1) % order.length];
+    at = (s ? Math.floor(s.hits / 3) : Math.floor(t / 6)) % order.length; const own = (h) => order[Math.floor(h / 3) % order.length] + (E.isFar(h) ? WEIT : 0), next = s ? order[at] + (E.isFar(s.hits) || gs < 0.269 ? WEIT : 0) : order[at], soon = s ? own(E.isFar(s.hits) ? s.hits + 1 : (Math.floor(s.hits / 3) + 1) * 3) : order[(at + 1) % order.length];
     if (next !== place && fade <= 0 && (baked[next] || (next >= WEIT && s.wait < 0.3))) { old = place; place = next; fade = 1; bake(place); }
     still = s && (s.shot || s.wait > 0 || s.pull) ? 0 : still + 1; const todo = [next, soon].find((i) => !baked[i]); if (todo != null && still > 14 && fade <= 0) { baked.forEach((b, i) => { if (b && ![place, next, soon].includes(i)) drop1(i); }); bake(todo); still = 0; }
   }
@@ -185,16 +194,16 @@
   const hueAt = (t) => { const q = Math.floor(t * 8) / 8 * 0.8 % 8, i = Math.floor(q); return mixHex(HUES[i], HUES[(i + 1) % 8], Math.round((q - i) * 10) / 10); };
   let beatNow = 0, still = 0;
   function render(dt, t, s, pulse, calm, dim) {
-    if (!cv || !W) return; const play = !!s; choose(s, t); if (!baked[place]) bake(place); const fs = s && s.dist > 25, want0 = !s ? 0.4 : !fs ? FAR[s.dist] : s.shot ? lerp(FAR[s.dist], 0.34, Math.pow(s.shot.u, 1.6)) : s.wait > 0 ? gs : FAR[s.dist];   // beim Fernschuss fliegt die Kamera mit
+    if (!cv || !W) return; const play = !!s; choose(s, t); if (!baked[place]) bake(place); const fs = s && s.dist > 25, want0 = !s ? MENU : !fs ? FAR[s.dist] : s.shot ? lerp(FAR[s.dist], 0.3, Math.pow(s.shot.u, 1.6)) : s.wait > 0 ? gs : FAR[s.dist];   // beim Fernschuss fliegt die Kamera mit
     zoomTo(Math.abs(want0 - gs) < 0.0006 ? want0 : gs + (want0 - gs) * (1 - Math.exp(-dt * 9))); const b = baked[place]; beatNow += dt * 2.1;
     kick = Math.max(0, kick - dt * 2.4); cheer = Math.max(0, cheer - dt * 1.1); push = Math.max(0, push - dt * 2.6); glitch = Math.max(0, glitch - dt * 3.4); flash = Math.max(0, flash - dt * 3.2); shake = Math.max(0, shake - dt * 3.4); fade = Math.max(0, fade - dt * 2.6);
     X.globalAlpha = 1; X.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); X.lineCap = X.lineJoin = 'round';
     const near = Math.sin(push * Math.PI); if (!calm && (kick > 0.05 || shake > 0 || push > 0)) { const z = 1.001 + kick * kick * 0.035 + shake * 0.03 + near * 0.045; X.translate(cx + Math.sin(shake * 26) * shake * 5, gyNow - 60); X.scale(z, z); X.translate(-cx, 60 - gyNow); }
     if (look.b.hue) look.b.base = hueAt(t);
     world(); scenery(b);
-    crowd(b, t, beatNow); fence(b);
+    crowd(b, t, beatNow); fence(b); fire(b, calm ? 0 : t);
     // Logo auf der Wand: über dem Tor, im Querformat links daneben
-    const wide = W > 620, lk = corners(), L = play ? null : sprite('logo', 600, 360, logo); if (play) { const lw = wide ? 250 : Math.round(cl((lk.t - 84) / 0.55, 90, 186)), z = lw / 600; stamp(sprite('logo' + lw, lw, 360 * z, (c) => { c.scale(z, z); logo(c); }), wide ? cx - 205 - lw : cx - lw / 2, wide ? lk.t - 6 : lk.t - lw * 0.55 - 12); }
+    const wide = W > 620, lk = corners(), L = play ? null : sprite('logo', 600, 360, logo); if (play) { const lw = wide ? 250 : Math.round(cl((lk.t - hor - (80 - hor) / 0.8) / 0.55, 90, 225)), z = lw / 600; stamp(sprite('logo' + lw, lw, 360 * z, (c) => { c.scale(z, z); logo(c); }), wide ? cx - 232 - lw : cx - lw / 2, wide ? lk.t - 6 : lk.t - lw * 0.55 - 12); }
     if (fade > 0 && baked[old]) { X.globalAlpha = fade; scenery(baked[old]); fence(baked[old]); X.globalAlpha = 1; }
 
     // Stimmung: das stärkste Mittel färbt den Bildrand
@@ -204,7 +213,7 @@
     const k = lk, base = sprite('goal', k.r - k.l + 20, k.bo - k.t + 20, (c) => { c.translate(10 - k.l, 10 - k.t); net(c, null, k); }); if (rip) { rip.t -= dt * 1.7; if (rip.t <= 0) rip = null; }
     if (rip) { rect(X, k.l, k.t, k.r - k.l, k.B - k.t, '#00000060'); const rx = cx + (rip.x - cx) / f, ry = hor + (rip.y - hor) / f; const age = 1 - rip.t; net(X, (x, y) => { const dx = x - rx, dy = y - ry, d = Math.hypot(dx, dy) + 0.01, near = Math.exp(-d * d / 2600), pull = near * 0.42 * Math.exp(-age * 5) , wave = Math.sin(d * 0.07 - age * 17) * Math.exp(-d / 90) * rip.t * 7; return [-dx * pull + dx / d * wave, -dy * pull + dy / d * wave * 0.6 - near * 12 * Math.exp(-age * 4) * Math.cos(age * 15)]; }, k); } else stamp(base, k.l - 10, k.t - 10);
     X.restore(); smoke(t);
-    if (play) stamp(sprite('spot', 150, 50, (c) => { const r = rng(4); c.strokeStyle = GELB; for (const [w, al] of [[7, 0.25], [4.2, 0.9]]) { c.globalAlpha = al; c.lineWidth = w; c.beginPath(); c.ellipse(75, 25, 62, 17, 0, 0, TAU); c.stroke(); } c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { c.globalAlpha = r(); c.fillRect(r() * 150, r() * 50, 1 + r() * 2.4, 0.8 + r()); } }), cx - 75, by + 3);
+    if (play) stamp(sprite('spot', 150, 50, (c) => { const r = rng(4); c.strokeStyle = GELB; for (const [w, al] of [[7, 0.25], [4.2, 0.9]]) { c.globalAlpha = al; c.lineWidth = w; c.beginPath(); c.ellipse(75, 25, 62, 17, 0, 0, TAU); c.stroke(); } c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { c.globalAlpha = r(); c.fillRect(r() * 150, r() * 50, 1 + r() * 2.4, 0.8 + r()); } }), cx - 61, by + 6, 0.82);
 
     const list = []; if (play) {
       for (const o of s.targets) if (!born.has(o.id)) born.set(o.id, t); if (born.size > 60) for (const k of born.keys()) { if (born.size < 30) break; born.delete(k); }
@@ -214,7 +223,7 @@
     for (const m of booms) { m.t += dt * 2.3; const q = 1 - Math.pow(1 - Math.min(1, m.t * 1.6), 3), sp = sprite('boom', 300, 300, (c) => { splat(c, 150, 150, 84, INK, rng(3), 0); splat(c, 150, 150, 76, GELB, rng(3), 0); splat(c, 150, 150, 34, '#fffbe0', rng(8), 0); }); X.save(); X.translate(m.x, m.y); X.rotate(m.a); X.globalAlpha = Math.max(0, 1 - m.t * m.t); const z = m.r / 84 * (0.25 + 0.75 * q); stamp(sp, -150 * z, -150 * z, z); X.restore(); } X.globalAlpha = 1; booms = booms.filter((m) => m.t < 1);
     for (const w of waves) { w.t += dt * 2.1; const q = 1 - Math.pow(1 - Math.min(1, w.t), 3); X.globalAlpha = Math.max(0, 1 - w.t) * (calm ? 0.4 : 0.95); circ(X, w.x, w.y, w.r * q + 10); X.lineWidth = 12 * (1 - w.t) + 1; X.strokeStyle = w.c; X.stroke(); X.lineWidth = 3; X.strokeStyle = '#ffffff'; X.stroke(); } X.globalAlpha = 1; waves = waves.filter((w) => w.t < 1);
 
-    const veil = sprite('veil', W / 4, H / 4, (c) => { c.scale(0.25, 0.25); rect(c, 0, 0, W, 150, lg(c, 0, 0, 0, 150, '#000000d0', '#00000000')); const g = c.createRadialGradient(cx, H * 0.5, Math.min(W, H) * 0.5, cx, H * 0.5, Math.max(W, H) * 0.78); g.addColorStop(0, '#00000000'); g.addColorStop(1, '#000000a0'); rect(c, 0, 0, W, H, g); }); X.drawImage(veil.c, -12, -12, W + 24, H + 24);
+    const veil = sprite('veil', W / 4, H / 4, (c) => { c.scale(0.25, 0.25); rect(c, 0, 0, W, 150, lg(c, 0, 0, 0, 150, '#000000b0', '#00000000')); const g = c.createRadialGradient(cx, H * 0.5, Math.min(W, H) * 0.5, cx, H * 0.5, Math.max(W, H) * 0.78); g.addColorStop(0, '#00000000'); g.addColorStop(1, '#00000078'); rect(c, 0, 0, W, H, g); }); X.drawImage(veil.c, -12, -12, W + 24, H + 24);
 
     // Ball und Hindernisse nach Tiefe
     const sh = s && s.shot, z = s ? s.ball.z : 0;
@@ -224,10 +233,10 @@
       const ahead = (o) => !(sh ? z < o.z : !drop); for (const o of s.blocks) if (!ahead(o)) list.push(o);
       const back = s.blocks.filter(ahead); if ((sh || drop) && back.length) drawBall(s, sh, dt, col); back.sort((a, c) => c.z - a.z).forEach((o) => obstacle(o, t)); list.sort((a, c) => c.z - a.z).forEach((o) => obstacle(o, t));
       run += ((sh ? 1 : 0) - run) * Math.min(1, dt * (sh ? 16 : 5)); const jub = cheer > 0.15 && !sh;
-      if (!sh && !jub && Math.abs(run) < 0.001) ruhig('ich' + JSON.stringify(player()), cx - 92, by + 38, 206, player()); else live(cx - 92 + run * 40, by + 38, 206, { ...player(), kick: sh ? Math.max(0, Math.sin(Math.min(1, sh.u * 3.2) * Math.PI)) : 0, pose: jub ? 'up' : '', hop: jub ? Math.abs(Math.sin(t * 9)) * 9 : Math.abs(Math.sin(beatNow * 1.57)) * 0.8, a: run * 0.06 }, 2.2, 1);
+      if (!sh && !jub && Math.abs(run) < 0.001) ruhig('ich' + JSON.stringify(player()), cx - 76, by + 33, 170, player(), 2); else live(cx - 76 + run * 33, by + 33, 170, { ...player(), kick: sh ? Math.max(0, Math.sin(Math.min(1, sh.u * 3.2) * Math.PI)) : 0, pose: jub ? 'up' : '', hop: jub ? Math.abs(Math.sin(t * 9)) * 9 : Math.abs(Math.sin(beatNow * 1.57)) * 0.8, a: run * 0.06 }, 2.2, 1);
       if (!((sh || drop) && back.length)) drawBall(s, sh, dt, col);
     } else {   // Menü: Logo groß auf der Wand, die Figur steht vor dem Tor
-      const gt = hor + (lk.t - hor) * f, lw = wide ? Math.min(440, cx - 215) : Math.min(352, (gt - 30) / 0.57), low = H < 740, y = wide ? H * 0.58 : H * (low ? 0.53 : 0.605), h = H * (wide ? 0.24 : low ? 0.22 : 0.29); stamp(L, wide ? cx - 195 - lw : cx - lw / 2, wide ? gt - 20 : 14, lw / 600);
+      const gt = hor + (lk.t - hor) * f, lw = wide ? Math.min(440, cx - 225) : Math.min(352, (gt - 30) / 0.57), low = H < 740, y = wide ? H * 0.58 : H * (low ? 0.53 : 0.605), h = H * (wide ? 0.24 : low ? 0.22 : 0.29); stamp(L, wide ? cx - 205 - lw : cx - lw / 2, wide ? gt - 20 : 14, lw / 600);
       ruhig('menu' + JSON.stringify(player()), cx - 24, y, h, player(), 2.4); oval(X, cx + h * 0.215, y + 1, h * 0.1, h * 0.024, '#00000090'); circ(X, cx + h * 0.21, y - h * 0.085, h * 0.108, INK); ball(X, cx + h * 0.21, y - h * 0.085, h * 0.1, 0.35, 0.3, look.b); drop = null; tail.length = 0;
     }
 
