@@ -9,7 +9,7 @@
 
   const over = $('over'), c = over.getContext('2d');
   let W = 1, H = 1, mode = 'menu', game = null, day = '', curls = 0, ramp = 0, acc = 0, last = 0, t = 0, beat = 0, endT = 0, ready = false;
-  let inked = true, swipe = null, ghost = null, aim = null, pullAt = 0, pullX = 0, slowT = 0, dust = [];
+  let lastDist = 0, inked = true, swipe = null, ghost = null, aim = null, pullAt = 0, pullX = 0, slowT = 0, dust = [];
   const playing = () => mode === 'play' || mode === 'paused' || mode === 'end';
 
   function resize() { W = innerWidth; H = innerHeight; const d = Math.min(2, devicePixelRatio || 1); over.width = W * d; over.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); if (ready) ST.resize(); }
@@ -33,7 +33,7 @@
   function start(daily) {
     if (!ready) return;
     day = daily ? S.today() : ''; game = E.create(daily ? E.seedFrom('torrausch ' + day) : (Math.random() * 2 ** 32) >>> 0);
-    mode = 'play'; curls = 0; ramp = 0; acc = 0; endT = 0; beat = 0; swipe = ghost = aim = null; pullX = 0;
+    mode = 'play'; lastDist = 0; curls = 0; ramp = 0; acc = 0; endT = 0; beat = 0; swipe = ghost = aim = null; pullX = 0;
     show(null); SND.wake(); over.focus({ preventScroll: true }); pop(E.clockFor(1), daily ? 'Nacht des Tages' : 'Die Tür geht auf', W / 2, H * 0.55, 'big');
     $('hint').textContent = S.data.runs < 3 ? 'Wisch vom Ball zum Ziel' : '';
   }
@@ -64,7 +64,7 @@
 
   const cache = {}; const set = (id, v) => { if (cache[id] !== v) { cache[id] = v; $(id).textContent = v; } };
   function meter(id, v) { const n = $(id); n.style.transform = 'scaleX(' + v / 100 + ')'; const p = n.parentNode; p.classList.toggle('low', v < 28); const q = Math.round(v / 5) * 5; if (cache['m' + id] !== q) { cache['m' + id] = q; p.setAttribute('aria-valuenow', q); } }
-  function hud() { const s = game.state; set('score', fmt(s.score)); set('clock', E.clockFor(s.hour)); set('multi', '×' + s.multi); set('streak', s.streak ? 'Serie ' + s.streak : ''); meter('high', Math.max(0, s.high)); meter('body', s.body); }
+  function hud() { const s = game.state; set('score', fmt(s.score)); set('clock', E.clockFor(s.hour) + ' · ' + s.dist + ' m'); if (s.dist !== lastDist) { if (lastDist) pop(s.dist + ' Meter', E.DISTS[s.dist].bonus ? '+' + E.DISTS[s.dist].bonus + ' für die Weite' : '', W / 2, H * 0.6); lastDist = s.dist; } set('multi', '×' + s.multi); set('streak', s.streak ? 'Serie ' + s.streak : ''); meter('high', Math.max(0, s.high)); meter('body', s.body); }
   function pop(text, sub, x, y, cls) { const d = el('div', cls || '', text); if (sub) d.append(el('small', '', sub)); d.style.left = Math.max(80, Math.min(W - 80, x)) + 'px'; d.style.top = y + 'px'; $('pops').append(d); setTimeout(() => d.remove(), 1700); }
 
   /* ---------- Wischen ---------- */
@@ -203,7 +203,7 @@
   const EFFECT = { shot: 'Ziele schaukeln', pill: 'Ziele werden größer', coke: 'Bälle fliegen schneller, danach die Line', joint: 'Alles läuft langsamer', speed: 'Alles läuft schneller, danach die Line', water: 'Gibt dem Körper ' + R.bodyWater + ' zurück' };
   function drawRules() {
     $('kinds').replaceChildren(...Object.keys(E.KINDS).flatMap((k) => { const dt = el('dt'); dt.append(el('strong', '', E.KINDS[k].name), ': ' + EFFECT[k]); return [dt, el('dd', '', String(E.KINDS[k].points))]; }));
-    $('points').replaceChildren(...[['Volltreffer in die Mitte', 'mal 2'], ['Am Hindernis vorbei angeschnitten', '+' + R.curlBonus], ['Line durchgezogen', '+' + R.pullBonus]].flatMap(([a, b]) => [el('dt', '', a), el('dd', '', b)]));
+    $('points').replaceChildren(...[['Volltreffer in die Mitte', 'mal 2'], ['Am Hindernis vorbei angeschnitten', '+' + R.curlBonus], ['Aus 20 Metern', '+' + E.DISTS[20].bonus], ['Aus 25 Metern', '+' + E.DISTS[25].bonus], ['Line durchgezogen', '+' + R.pullBonus]].flatMap(([a, b]) => [el('dt', '', a), el('dd', '', b)]));
     $('multis').replaceChildren(...Array.from({ length: R.maxMulti }, (_, i) => { const d = el('div'), b = el('i', '', '×' + (i + 1)); b.style.height = 28 + i * 11 + 'px'; d.append(b, el('span', '', String(i * R.streakPerMulti))); return d; }));
     $('multitext').textContent = 'Unten steht die nötige Serie. Alle ' + R.streakPerMulti + ' Treffer steigt der Multiplikator und über dem Tor geht eine Lampe mehr an. Ein Fehlschuss beendet die Serie: zurück auf ×1.';
     $('energytext').textContent = 'Der Rausch fällt ständig. Ist er weg, bist du nüchtern und das Licht geht an. Jedes Mittel kostet dafür Körper, mehrere gleichzeitig noch mehr. Ist der Körper leer, kommt der Absturz. Nach Kokain und Speed fällt der Rausch eine Weile schneller. Alle ' + R.hitsPerHour + ' Treffer vergeht eine Stunde: kleinere, bewegte Ziele und mehr Hindernisse.';

@@ -24,6 +24,7 @@ Alle Werte stehen in `RULES` und `KINDS` in `js/engine.js`; die Regelseite im Sp
 
 - Alkohol 100, Ecstasy 150, Cannabis 150, Speed 200, Kokain 250, Wasser 50 Punkte. Volltreffer zählt doppelt.
 - Angeschnitten bei Hindernissen +100, Line durchgezogen +250. Alles mal Multiplikator.
+- Entfernung: 11, 16, 20 oder 25 Meter, nach jedem Treffer eine andere. Aus 20 Metern +50, aus 25 Metern +100.
 - Multiplikator: alle 3 Treffer in Serie +1, von ×1 bis ×8. Ein Fehlschuss (Netz, Pfosten, vorbei, Hindernis) beendet die Serie.
 - **Rausch** fällt ständig, Treffer füllen ihn. Bei 0 bist du nüchtern, die Nacht ist vorbei.
 - **Körper** sinkt mit jedem Mittel, beim Mischen stärker. Wasser füllt ihn. Bei 0 kommt der Absturz.

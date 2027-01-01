@@ -9,7 +9,7 @@ const block = (type, x, z) => ({ id: 2, type, z, cx: x, ax: 0, w: 1, ph: 0, x, y
 // Hängt Ziele ins Tor, schießt einmal und gibt die Ereignisse zurück.
 function shoot(g, x, y, { targets = [target('shot', 0, 1)], blocks = [], bend = 0 } = {}) {
   while (g.state.wait > 0 || g.state.pull) g.step(1 / 120);
-  Object.assign(g.state, { targets, blocks, high: 100, body: 100 }); for (const k in g.state.fx) g.state.fx[k] = 0;
+  Object.assign(g.state, { targets, blocks, dist: 16, high: 100, body: 100 }); for (const k in g.state.fx) g.state.fx[k] = 0;
   assert.ok(g.shoot(x, y, bend, 0.6));
   const out = []; while (g.state.shot) out.push(...g.step(1 / 120));
   return out;
@@ -69,4 +69,17 @@ test('wer besser zielt, hält länger durch', () => {
   const mid = (...a) => { const t = []; for (let i = 1; i <= 25; i++) t.push(play(i, ...a).time); return t.sort((x, y) => x - y)[12]; };
   const beginner = mid(0.3, 1.1, 0), good = mid(0.13, 0.6, 1), top = mid(0.07, 0.45, 1);
   assert.ok(beginner > 30 && beginner < good && good < top && top < 300, [beginner, good, top].join(' / '));
+});
+
+test('Entfernung wechselt nach jedem Treffer und alle vier kommen vor', () => {
+  for (const seed of [1, 7, 99, 123456]) {
+    const d = Array.from({ length: 60 }, (_, n) => E.setup(seed, n).dist);
+    assert.deepEqual(d.slice(0, 2), [16, 16]);
+    for (let i = 2; i < 60; i++) assert.notEqual(d[i], d[i - 1], 'Start ' + seed + ', Schuss ' + i);
+    assert.equal(new Set(d).size, 4);
+  }
+});
+test('Weitschüsse geben Bonus und fliegen länger', () => {
+  const run = (dist) => { const g = E.create(1); Object.assign(g.state, { dist, targets: [target('shot', 0, 1)], blocks: [], high: 100 }); g.shoot(0.35, 1, 0, 0.5); let t = 0; while (g.state.shot) { g.step(1 / 120); t++; } return [g.state.score, t]; };
+  const near = run(11), far = run(25); assert.equal(near[0], 100); assert.equal(far[0], 200); assert.ok(far[1] > near[1]);
 });

@@ -27,6 +27,8 @@
     speed: { name: 'Speed', points: 200, body: 8, from: 3 },
     water: { name: 'Wasser', points: 50, body: 0, from: 1 },
   };
+  /* Schussentfernung in Metern: weiter weg heißt länger unterwegs und mehr Punkte, die Ziele sind dafür etwas größer */
+  const DISTS = { 11: { secs: 0.86, size: 0.94, bonus: 0 }, 16: { secs: 1, size: 1, bonus: 0 }, 20: { secs: 1.1, size: 1.08, bonus: 50 }, 25: { secs: 1.2, size: 1.18, bonus: 100 } };
   const SUBSTANCES = ['shot', 'pill', 'coke', 'joint', 'speed'];
 
   function rng(seed) {
@@ -44,9 +46,13 @@
   const hourFor = (hits) => 1 + Math.floor(hits / RULES.hitsPerHour);
   const clockFor = (hour) => ((22 + hour) % 24) + ' Uhr';
 
+  // Je vier Schüsse kommt jede Entfernung einmal dran, in gemischter Folge und nie zweimal hintereinander
+  const mix = (seed, block) => { const r = rng(seed + 1013 + block * 6151), l = [11, 16, 20, 25]; for (let i = 3; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+  function distFor(seed, n) { if (n < 2) return 16; const at = (b) => { const l = mix(seed, b); if (b > 0) { const p = at(b - 1); if (p[3] === l[0]) l.push(l.shift()); } else if (l[2] === 16) [l[2], l[3]] = [l[3], l[2]]; return l; }; return at(Math.floor(n / 4))[n % 4]; }
+
   /* Aufstellung Nummer n: nur von Startwert und n abhängig. Gleicher Tag, gleiche Nacht. */
   function setup(seed, n) {
-    const r = rng(seed + n * 7919), h = hourFor(n), targets = [], blocks = [];
+    const r = rng(seed + n * 7919), h = hourFor(n), dist = distFor(seed, n), targets = [], blocks = [];
     const count = n < 2 ? 1 : Math.min(3, 1 + Math.floor(r() * (h > 1 ? 2.6 : 1.7)));
     const pool = SUBSTANCES.filter((k) => KINDS[k].from <= h);
     const slots = [-1.35, 0, 1.35].sort(() => r() - 0.5);
@@ -55,7 +61,7 @@
       const isWater = water && i === 0;
       const kind = isWater ? 'water' : n < 3 ? ['shot', 'pill', 'coke'][n] : pool[Math.floor(r() * pool.length)];
       const moves = h > 1 && r() < Math.min(0.85, 0.25 + h * 0.09);
-      const rad = Math.max(0.29, 0.43 - h * 0.013);
+      const rad = Math.max(0.29, 0.43 - h * 0.013) * DISTS[dist].size;
       const x = n === 0 ? 0 : slots[i] + (r() - 0.5) * 0.3, y = n === 0 ? 1.1 : 0.55 + r() * 1.2;
       const solo = count + (water ? 1 : 0) === 1;
       targets.push({ id: n * 10 + i, kind, cx: x, cy: y, r: rad, ax: moves ? (solo ? 0.9 : 0.24) : 0, ay: moves && r() < 0.5 ? 0.3 : 0, w: 1 + h * 0.13 + r() * 0.6, ph: r() * 6.28, x, y });
@@ -69,7 +75,7 @@
         blocks.push({ id: n * 10 + i, type, z: type === 'mirrorball' ? 5.8 : 4.6 + i * 1.1, cx: side * (0.35 + r() * 0.65), ax: type === 'guard' ? (h > 4 ? 0.5 : 0) : type === 'dancer' ? 0.35 : 1.3, w: type === 'mirrorball' ? 1.7 : 0.9 + h * 0.06, ph: r() * 6.28, x: 0, y: type === 'mirrorball' ? 1.55 : 0, half: type === 'guard' ? 0.36 : 0.27, top: type === 'guard' ? 1.92 : 1.75, r: 0.33 });
       }
     }
-    return { targets, blocks };
+    return { targets, blocks, dist };
   }
   function place(o, clock) {
     const a = clock * o.w + o.ph;
@@ -92,9 +98,9 @@
       time: 0, clock: 0, tempo: 1, hour: 1, score: 0, streak: 0, bestStreak: 0, multi: 1, shots: 0, hits: 0, bulls: 0, misses: 0,
       high: RULES.highStart, body: 100, over: false, end: '', crash: 0, pull: null, pulls: 0, shot: null, ball: { x: 0, y: BALL, z: 0 },
       fx: { shot: 0, pill: 0, coke: 0, joint: 0, speed: 0 }, taken: { shot: 0, pill: 0, coke: 0, joint: 0, speed: 0, water: 0 },
-      targets: [], blocks: [], round: 0, wait: 0,
+      targets: [], blocks: [], round: 0, wait: 0, dist: 16,
     };
-    function arrange() { const a = setup(seed, s.round); s.targets = a.targets; s.blocks = a.blocks; for (const o of s.targets.concat(s.blocks)) place(o, s.clock); }
+    function arrange() { const a = setup(seed, s.round); s.targets = a.targets; s.blocks = a.blocks; s.dist = a.dist; for (const o of s.targets.concat(s.blocks)) place(o, s.clock); }
     const active = () => SUBSTANCES.filter((k) => s.fx[k] > 0.12).length;
     function add(points) { const p = Math.round(points * s.multi); s.score += p; return p; }
 
@@ -105,7 +111,7 @@
       s.shots++;
       s.shot = {
         u: 0, ax: clamp(x, -5, 5), ay: clamp(y, BALL, 5), bend: clamp(bend, -1.6, 1.6),
-        arc: 0.42 - 0.27 * pw, secs: (0.86 - 0.32 * pw) * (1 - 0.2 * s.fx.coke), done: false,
+        arc: 0.42 - 0.27 * pw, secs: (0.86 - 0.32 * pw) * (1 - 0.2 * s.fx.coke) * DISTS[s.dist].secs, done: false,
       };
       return true;
     }
@@ -120,7 +126,7 @@
       const bull = Math.hypot(p.x - t.x, p.y - t.y) < reach * RULES.bull, curl = s.blocks.length > 0 && Math.abs(s.shot.bend) > 0.4;
       const before = s.multi;
       s.hits++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak); s.multi = multiFor(s.streak); if (bull) s.bulls++;
-      const points = add(k.points * (bull ? 2 : 1) + (curl ? RULES.curlBonus : 0));
+      const points = add(k.points * (bull ? 2 : 1) + (curl ? RULES.curlBonus : 0) + DISTS[s.dist].bonus);
       s.high = Math.min(100, s.high + (bull ? RULES.highBull : RULES.highHit));
       s.taken[t.kind]++;
       let mix = 0;
@@ -185,7 +191,7 @@
     return { state: s, step, shoot, pull };
   }
 
-  const api = { GOAL, BALL, RULES, KINDS, SUBSTANCES, create, setup, place, pathAt, blocked, multiFor, hourFor, clockFor, seedFrom };
+  const api = { GOAL, BALL, RULES, KINDS, DISTS, SUBSTANCES, create, setup, place, pathAt, blocked, multiFor, hourFor, clockFor, seedFrom };
   root.TR_ENGINE = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

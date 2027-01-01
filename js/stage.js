@@ -16,11 +16,16 @@
     { id: 'gold', name: 'Goldrand', text: 'Zu teuer für diesen Laden.', price: 420, base: '#eebf42', patch: '#7a4f0c', metal: 1 },
   ];
 
-  const S0 = 195, K = 1.5;   // Punkte je Meter am Ball; an der Torlinie das 0,4-fache
+  const S0 = 195, FAR = { 11: 0.435, 16: 0.4, 20: 0.35, 25: 0.3 }, FMIN = 0.75;   // Punkte je Meter am Ball; Maßstab an der Torlinie je Entfernung
+  let gs = 0.4, f = 1, gyNow = 440;   // gs = Maßstab jetzt, f = Größe der Welt gegenüber 16 Metern
   let cv, X, W = 390, H = 844, sc = 1, dpr = 1, cap = 2, cx = 195, by = 675, gy = 440, hor = 266, camY = 2.23, V = {};
-  let look = { s: SCENES[0], b: BALLS[0] }, baked = [], sprites = {}, bakeT = 0, order = PLACES.map((_, i) => i), at = 0, night = null, place = 0, old = -1, fade = 0;
+  let look = { s: SCENES[0], b: BALLS[0] }, baked = [], sprites = {}, order = PLACES.map((_, i) => i), at = 0, night = null, place = 0, old = -1, fade = 0;
   let parts = [], waves = [], tail = [], kick = 0, rip = null, cheer = 0, shake = 0, run = 0, spin = 0.35, drop = null, slow = 0, born = new Map(), mood = 'shot', force = 0, count = 8;
-  const scaleAt = (z) => S0 / (1 + K * Math.abs(z) / G.dist);
+  const scaleAt = (z) => S0 / (1 + (1 / gs - 1) * Math.abs(z) / G.dist);
+  const zoomTo = (v) => { gs = v; f = gs / 0.4; gyNow = hor + camY * S0 * gs; };
+  // Alles hinter der Torlinie wird für 16 Meter gemalt und um den Fluchtpunkt skaliert, so gleitet die Kamera ohne Neuzeichnen
+  const world = () => { X.save(); X.translate(cx, hor); X.scale(f, f); X.translate(-cx, -hor); };
+  const P0 = (x, y, z) => { const q = S0 / (1 + 1.5 * z / G.dist); return [cx + x * q, hor + (camY - y) * q, q]; };
   const P = (x, y, z) => { const s = scaleAt(z); return [cx + x * s, hor + (camY - y) * s, s]; };
   const canvas = (w, h, draw) => { const c = document.createElement('canvas'), z = dpr * sc; c.width = Math.max(1, Math.ceil(w * z)); c.height = Math.max(1, Math.ceil(h * z)); const x = c.getContext('2d'); x.scale(z, z); x.lineJoin = x.lineCap = 'round'; draw(x); return { c, w, h }; };
   const stamp = (s, x, y, k = 1, ky = k) => X.drawImage(s.c, x, y, s.w * k, s.h * ky);
@@ -32,39 +37,53 @@
     const w = innerWidth, h = innerHeight; if (!w || !h || !cv) return;
     sc = Math.min(w / 390, h / 620); W = w / sc; H = h / sc; dpr = Math.min(cap, devicePixelRatio || 1, Math.sqrt(2.6e6 / (w * h)));
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    cx = W / 2; by = H * 0.8; gy = H * 0.5 + 18; camY = (by + 26 - gy) / (0.6 * S0); hor = by + 26 - camY * S0; V = { W, H, cx, gy, hor };
-    baked = []; sprites = {}; old = -1; fade = 0; count = Math.min(26, Math.ceil(W / 42) + 1); clearTimeout(bakeT); bake(place); later();
+    cx = W / 2; by = H * 0.8; gy = H * 0.5 + 18; camY = (by + 26 - gy) / (0.6 * S0); hor = by + 26 - camY * S0; zoomTo(gs); const WW = W / FMIN + 24, TM = hor / FMIN - hor + 12; V = { W: WW, H: hor + (H - hor) / FMIN + 12, cx: WW / 2, gy, hor, TM };
+    baked = []; sprites = {}; old = -1; fade = 0; count = Math.min(34, Math.ceil(W / FMIN / 42) + 1); bake(place);
   }
   const toScreen = (x, y, z) => { const p = P(x, y, z); return { x: p[0] * sc, y: p[1] * sc }; };
   const rayTo = (px, py, z) => { const s = scaleAt(z); return { x: (px / sc - cx) / s, y: camY - (py / sc - hor) / s }; };
 
-  /* ---------- Vorab malen: ein Ort nach dem anderen, damit im Spiel nichts ruckelt ---------- */
-  function later() { const n = order.find((i) => !baked[i]); if (n == null) return; bakeT = setTimeout(() => { bake(n); later(); }, 90); }
+  /* ---------- Vorab malen: der nächste Ort entsteht, während der Ball ruht ---------- */
   function bake(i) {
-    if (baked[i]) return; const pl = PLACES[i];
-    const bg = canvas(W, H, (c) => {
-      pl.paint(c, V, rng(i + 3)); c.globalAlpha = 1;
-      // Linien und Schusspunkt
-      c.strokeStyle = '#fffaf0d0'; c.lineWidth = 3; line(c, 3, '#fffaf0d8', 0, gy, W, gy); const q = (x, z) => P(x, 0, z).slice(0, 2); line(c, 2.6, '#fffaf0a8', ...q(-3.1, 8), ...q(-3.1, 5.6), ...q(3.1, 5.6), ...q(3.1, 8)); c.beginPath(); c.ellipse(cx, by + 28, 62, 16, 0, 0, TAU); c.stroke();
-      let g = lg(c, 0, 0, 0, 170, '#120a1ab0', '#120a1a00'); rect(c, 0, 0, W, 170, g); g = c.createRadialGradient(cx, H * 0.5, Math.min(W, H) * 0.5, cx, H * 0.5, Math.max(W, H) * 0.78); g.addColorStop(0, '#120a1a00'); g.addColorStop(1, '#120a1a90'); rect(c, 0, 0, W, H, g);
+    if (baked[i]) return; const pl = PLACES[i], WW = V.W, TM = V.TM;
+    const bg = canvas(WW, TM + V.H, (c) => {
+      c.save(); c.translate(0, TM); pl.paint(c, V, rng(i + 3)); c.globalAlpha = 1; const q = (x, z) => { const p = P0(x, 0, z); return [p[0] - cx + WW / 2, p[1]]; };
+      line(c, 3, '#fffaf0d8', 0, gy, WW, gy); line(c, 2.6, '#fffaf0a8', ...q(-3.1, 8), ...q(-3.1, 5.6), ...q(3.1, 5.6), ...q(3.1, 8)); c.restore();
+      const z = dpr * sc; c.drawImage(c.canvas, 0, Math.ceil((TM + 1) * z), c.canvas.width, 1, 0, 0, WW, TM + 2);   // Himmel oder Decke nach oben verlängern
     });
     const fans = [0, 1, 2, 3, 4, 5, 6, 7].map((j) => { const f = { ...guest(i * 3 + j), air: 1 }; return [['', 'hold', 'dance', '', 'up', '', 'smoke', 'dance'][j], 'up'].map((pose, up) => canvas(62, 76, (c) => man(c, 31, 122, 92, { ...f, pose, happy: up || j % 3 === 0, look: j % 2 ? 0.6 : -0.6, stick: ['#7dffb0', '#ff4f9a'][j % 2] }))); });
     const cast = pl.cast.map(([side, k]) => ({ side, s: canvas(110, 132, (c) => man(c, 44, 166, 138, { ...k, air: 1 })) }));
-    const board = canvas(W, 34, (c) => { const [a, b] = pl.board; rect(c, 0, 4, W, 28, a); for (let x = cx % 62 - 62, n = 0; x < W + 40; x += 31, n++) if (n % 2) poly(c, [x, 32, x + 15, 4, x + 30, 32], '#ffffff2e'); else { c.beginPath(); c.arc(x + 15, 32, 13, Math.PI, TAU); c.fillStyle = '#0000002e'; c.fill(); } for (const q of W > 700 ? [-2, -1, 0, 1, 2] : [-1, 0, 1]) { const s = q % 2 ? 'WIE LANG NOCH?' : 'TORRAUSCH', x = cx + q * 190; c.font = '20px ' + SIGN; const w = c.measureText(s).width / 2 + 10; rect(c, x - w, 6, w * 2, 24, q % 2 ? INK : b, 2); text(c, s, x, 19, 20, q % 2 ? b : INK); } rect(c, 0, 1, W, 4, lg(c, 0, 1, 0, 5, '#fffdf4', '#a89aa6')); });
+    const board = canvas(WW, 34, (c) => { const [a, b] = pl.board, W = WW, cx = WW / 2; rect(c, 0, 4, W, 28, a); for (let x = cx % 62 - 62, n = 0; x < W + 40; x += 31, n++) if (n % 2) poly(c, [x, 32, x + 15, 4, x + 30, 32], '#ffffff2e'); else { c.beginPath(); c.arc(x + 15, 32, 13, Math.PI, TAU); c.fillStyle = '#0000002e'; c.fill(); } for (const q of W > 700 ? [-2, -1, 0, 1, 2] : [-1, 0, 1]) { const s = q % 2 ? 'WIE LANG NOCH?' : 'TORRAUSCH', x = cx + q * 190; c.font = '20px ' + SIGN; const w = c.measureText(s).width / 2 + 10; rect(c, x - w, 6, w * 2, 24, q % 2 ? INK : b, 2); text(c, s, x, 19, 20, q % 2 ? b : INK); } rect(c, 0, 1, W, 4, lg(c, 0, 1, 0, 5, '#fffdf4', '#a89aa6')); });
     baked[i] = { bg, fans, cast, board };
   }
+  const drop1 = (i) => { const b = baked[i]; if (!b) return; for (const q of [b.bg, b.board, ...b.fans.flat(), ...b.cast.map((c) => c.s)]) q.c.width = q.c.height = 1; baked[i] = null; };   // Speicher freigeben
+  const scenery = (b) => stamp(b.bg, cx - V.W / 2, -V.TM), fence = (b) => stamp(b.board, cx - V.W / 2, gy - 40);
 
   /* ---------- Einzelteile ---------- */
-  const net = (c, bend) => {
-    const [l, bo] = P(-G.half, 0, 8), [r, t] = P(G.half, G.height, 8), d = 13; if (!bend) rect(c, l, t, r - l, bo - t, '#120a1a4a'); c.strokeStyle = '#fffaf08c'; c.lineWidth = 1; c.beginPath();
-    for (let i = -7; i <= 26; i++) for (const s of [1, -1]) { let on = 0; for (let j = 0; j <= 7; j++) { const q = s > 0 ? i + j : 26 - i - j, x = lerp(l + d, r - d, q / 26), y = lerp(t + 8, bo - 5, j / 7); if (q < 0 || q > 26) { on = 0; continue; } const e = bend ? bend(x, y) : 0; on ? c.lineTo(x, y - e) : c.moveTo(x, y - e); on = 1; } }
-    for (let i = 0; i <= 5; i++) { c.moveTo(l, lerp(t, bo, i / 5)); c.lineTo(l + d, lerp(t + 8, bo - 5, i / 5)); c.moveTo(r, lerp(t, bo, i / 5)); c.lineTo(r - d, lerp(t + 8, bo - 5, i / 5)); } c.stroke();
-  };
-  function goalFrame(multi, col) {
-    const [l, bo] = P(-G.half, 0, 8), [r, t] = P(G.half, G.height, 8); X.lineJoin = 'round'; X.lineCap = 'butt';
-    for (const [f, w, o] of [['#3b3046', 10, 1], ['#e9e2ee', 7, 0], ['#ffffff', 2.4, -1.6]]) { X.strokeStyle = f; X.lineWidth = w; X.beginPath(); X.moveTo(l + o, bo + 1); X.lineTo(l + o, t + o); X.lineTo(r + o, t + o); X.lineTo(r + o, bo + 1); X.stroke(); }
-    // Acht Lampen über der Latte zeigen den Multiplikator
-    if (multi) for (let i = 0; i < 8; i++) { const x = lerp(l + 14, r - 14, i / 7), y = t - 13, on = i < multi; rect(X, x - 2, y, 4, 10, '#3b3046'); circ(X, x, y, 7, INK); if (on) { stamp(halo(col), x - 24, y - 24, 48 / 200); circ(X, x, y, 5, shade(col, 0.45)); circ(X, x - 1.4, y - 1.6, 1.8, '#ffffff'); } else circ(X, x, y, 5, '#5a4d66'); }
+  /* Tor mit Tiefe: Rückwand, Seiten und Dach aus Wabennetz. Alles in den Maßen von 16 Metern. */
+  const corners = () => { const H1 = G.half + 0.03, a = P0(-H1, 0, 8), b = P0(H1, G.height + 0.03, 8), c = P0(-H1 + 0.06, 0, 9.7), d = P0(H1 - 0.06, 1.78, 9.7); return { l: a[0], r: b[0], t: b[1], bo: a[1], L: c[0], R: d[0], T: d[1], B: c[1] }; };
+  function mesh(c, A, B, C, D, nx, ny, bend) {   // Waben zwischen vier Ecken: A oben links, B oben rechts, C unten rechts, D unten links
+    const at = (u, v) => { u = cl(u, 0, 1); v = cl(v, 0, 1); const x = lerp(lerp(A[0], B[0], u), lerp(D[0], C[0], u), v), y = lerp(lerp(A[1], B[1], u), lerp(D[1], C[1], u), v), e = bend ? bend(x, y) : 0; return [x, y - e]; };
+    c.beginPath(); for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = (i + (j % 2) * 0.5) / nx, v = j / ny, p = at(u, v + 0.3 / ny), q = at(u, v + 0.7 / ny), l = at(u - 0.5 / nx, v + 1 / ny), m = at(u + 0.5 / nx, v + 1 / ny); c.moveTo(...p); c.lineTo(...q); c.moveTo(...l); c.lineTo(...q); c.lineTo(...m); } c.stroke();
+  }
+  function net(c, bend, k) {
+    if (!bend) { c.beginPath(); c.moveTo(k.l, k.bo); c.lineTo(k.L, k.B); c.lineTo(k.R, k.B); c.lineTo(k.r, k.bo); c.closePath(); c.fillStyle = '#120a1a66'; c.fill(); rect(c, k.l, k.t, k.r - k.l, k.B - k.t, lg(c, 0, k.t, 0, k.B, '#120a1a30', '#120a1a78')); }
+    c.lineWidth = 1; c.strokeStyle = '#fffaf05c'; mesh(c, [k.l, k.t], [k.r, k.t], [k.R, k.T], [k.L, k.T], 24, 5); for (const [a, b] of [[k.l, k.L], [k.r, k.R]]) mesh(c, [a, k.t], [b, k.T], [b, k.B], [a, k.bo], 2, 13);
+    c.strokeStyle = '#fffaf094'; mesh(c, [k.L, k.T], [k.R, k.T], [k.R, k.B], [k.L, k.B], 20, 10, bend);
+    c.lineJoin = 'round'; for (const [w, q] of [[4.4, '#2a2036'], [2.6, '#bdb2c8']]) { c.lineWidth = w; c.strokeStyle = q; c.beginPath(); c.moveTo(k.l, k.bo); c.lineTo(k.L, k.B); c.lineTo(k.R, k.B); c.lineTo(k.r, k.bo); c.moveTo(k.L, k.B); c.lineTo(k.L, k.T); c.lineTo(k.l, k.t); c.moveTo(k.R, k.B); c.lineTo(k.R, k.T); c.lineTo(k.r, k.t); c.stroke(); }
+  }
+  function goalFrame(multi, col, flash, t) {
+    const k = corners(), w = 13, tube = (c) => {
+      c.translate(30 - k.l, 30 - k.t); oval(c, k.l, k.bo + 2, 17, 4.5, '#0a061077'); oval(c, k.r, k.bo + 2, 17, 4.5, '#0a061077');
+      c.lineJoin = 'round'; c.lineCap = 'butt'; c.strokeStyle = INK; c.lineWidth = w + 4; c.beginPath(); c.moveTo(k.l, k.bo + 1); c.lineTo(k.l, k.t); c.lineTo(k.r, k.t); c.lineTo(k.r, k.bo + 1); c.stroke();
+      const col5 = ['#a99db8', '#ffffff', '#f6f0f8', '#c3b7cf', '#75688a']; for (const x of [k.l, k.r]) { rect(c, x - w / 2, k.t, w, k.bo - k.t, lg(c, x - w / 2, 0, x + w / 2, 0, ...col5)); rect(c, x - w / 2 - 2, k.bo - 15, w + 4, 15, lg(c, x - w / 2, 0, x + w / 2, 0, '#8a6a1c', '#ffe08a', '#e0a52c', '#7a4f0c'), 2); rect(c, x - w / 2 - 2, k.bo - 18, w + 4, 2.4, INK); }
+      rect(c, k.l, k.t - w / 2, k.r - k.l, w, lg(c, 0, k.t - w / 2, 0, k.t + w / 2, ...col5)); for (const x of [k.l, k.r]) { rect(c, x - 12, k.t - 11, 24, 22, INK, 6); rect(c, x - 10, k.t - 9, 20, 18, lg(c, x - 10, k.t - 9, x + 10, k.t + 9, '#fff0b0', '#f2b632', '#9a660f'), 5); circ(c, x, k.t, 3.4, '#7a4f0c'); circ(c, x - 0.8, k.t - 0.8, 1.6, '#fff6d0'); }
+    };
+    stamp(sprite('frame', k.r - k.l + 60, k.bo - k.t + 46, tube), k.l - 30, k.t - 30);
+    // Leuchtrohr an der Innenkante, färbt sich mit dem Rausch
+    const i = w / 2 + 2.6, path = () => { X.beginPath(); X.moveTo(k.l + i, k.bo - 17); X.lineTo(k.l + i, k.t + i); X.lineTo(k.r - i, k.t + i); X.lineTo(k.r - i, k.bo - 17); X.stroke(); }, on = Math.min(1, 0.55 + multi * 0.06 + flash * 0.5); X.lineJoin = 'round'; X.lineCap = 'round'; X.strokeStyle = col; X.globalAlpha = 0.16 * on; X.lineWidth = 17; path(); X.globalAlpha = 0.34 * on; X.lineWidth = 8; path(); X.globalAlpha = 1; X.lineWidth = 3.4; path(); X.strokeStyle = shade(col, 0.72); X.lineWidth = 1.3; path();
+    // Acht Lampen in der Latte zeigen den Multiplikator, bei Treffern läuft das Licht durch
+    for (let j = 0; j < 8; j++) { const x = lerp(k.l + 32, k.r - 32, j / 7), run = flash > 0.1 && Math.floor(t * 18) % 4 === j % 4, lit = j < multi || run; circ(X, x, k.t, 6.2, INK); if (lit) { stamp(halo('#ffc53d'), x - 21, k.t - 21, 42 / 200); circ(X, x, k.t, 4.7, '#ffcf4a'); circ(X, x - 1.3, k.t - 1.4, 1.8, '#ffffff'); } else circ(X, x, k.t, 4.7, '#5a4d66'); }
   }
   const halo = (f) => sprite('halo' + f, 200, 200, (c) => glow(c, 100, 100, 100, f, 'c0'));
   function target(o, t, grow) {
@@ -93,39 +112,46 @@
   function burst(x, y, cols, n, v) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = v * (0.25 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - v * 0.45, c: cols[i % cols.length], z: 4 + Math.random() * 8, a: Math.random() * 6, t: 0, l: 0.6 + Math.random() * 0.6, k: i % 4 }); } if (parts.length > 220) parts.splice(0, parts.length - 220); }
   function event(e) {
     if (e.type === 'pull') { kick = 1; waves.push({ x: cx, y: gy - 90, t: 0, r: 330, c: TINT[e.kind] }); burst(cx, by - 80, ['#ffffff', TINT[e.kind]], 60, 340); cheer = 1; }
-    if (e.type === 'hit') { const [x, y, s] = P(e.x, e.y, 8); kick = e.bull ? 1 : 0.6; cheer = 1; burst(x, y, DUST[e.kind].concat('#ffffff'), e.bull ? 54 : 32, e.bull ? 330 : 240); waves.push({ x, y, t: 0, r: e.bull ? 190 : 125, c: TINT[e.kind] }); rip = { x, y, t: 1 }; drop = { x, y, s, vx: (Math.random() - 0.5) * 50, vy: -60, floor: gy }; }
+    if (e.type === 'hit') { const [x, y, s] = P(e.x, e.y, 8); kick = e.bull ? 1 : 0.6; cheer = 1; burst(x, y, DUST[e.kind].concat('#ffffff'), e.bull ? 54 : 32, e.bull ? 330 : 240); waves.push({ x, y, t: 0, r: e.bull ? 190 : 125, c: TINT[e.kind] }); rip = { x, y, t: 1 }; drop = { x, y, s, vx: (Math.random() - 0.5) * 50, vy: -60, floor: gyNow }; }
     if (e.type === 'miss') { const [x, y, s] = P(e.x, e.y, e.z), hard = e.why !== 'netz' && e.why !== 'vorbei', side = Math.sign(e.x) || 1; shake = hard ? 1 : 0.5; if (e.why === 'netz') rip = { x, y, t: 1 }; if (hard) burst(x, y, ['#fff3e0', '#cbbcd6'], 10, 130); drop = { x, y, s, vx: hard ? (Math.random() - 0.5) * 190 : side * (e.why === 'vorbei' ? 60 : 10), vy: hard ? -150 : -30, floor: P(0, 0, e.z)[1] }; }
   }
 
   /* ---------- Bild ---------- */
   function choose(s, t) {   // Alle drei Treffer ein neuer Ort, jede Nacht anders gemischt
-    if (s !== night) { night = s; if (s) { const now = place; order = order.slice(); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } if (order[0] === now) order.push(order.shift()); } }
-    at = (s ? Math.floor(s.hits / 3) : Math.floor(t / 6)) % PLACES.length; const next = order[at]; if (next !== place && baked[next] && fade <= 0) { old = place; place = next; fade = 1; }
+    if (s !== night) { night = s; if (s) { const now = place; order = order.slice(); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } order.splice(order.indexOf(now), 1); order.unshift(now); } }
+    at = (s ? Math.floor(s.hits / 3) : Math.floor(t / 6)) % PLACES.length; const next = order[at], soon = order[(at + 1) % PLACES.length];
+    if (next !== place && baked[next] && fade <= 0) { old = place; place = next; fade = 1; }
+    still = s && (s.shot || s.wait > 0 || s.pull) ? 0 : still + 1; const todo = [next, soon].find((i) => !baked[i]); if (todo != null && still > 14 && fade <= 0) { baked.forEach((b, i) => { if (b && ![place, next, soon].includes(i)) drop1(i); }); bake(todo); still = 0; }
   }
-  let beatNow = 0;
+  let beatNow = 0, still = 0;
   function render(dt, t, s, pulse, calm, dim) {
-    if (!cv || !W) return; const play = !!s; choose(s, t); if (!baked[place]) bake(place); const b = baked[place]; beatNow += dt * 2.1;
+    if (!cv || !W) return; const play = !!s; choose(s, t); if (!baked[place]) bake(place); const want0 = s ? FAR[s.dist] : 0.4; zoomTo(Math.abs(want0 - gs) < 0.0006 ? want0 : gs + (want0 - gs) * (1 - Math.exp(-dt * 9))); const b = baked[place]; beatNow += dt * 2.1;
     kick = Math.max(0, kick - dt * 2.4); cheer = Math.max(0, cheer - dt * 1.1); shake = Math.max(0, shake - dt * 3.4); fade = Math.max(0, fade - dt * 2.6);
     X.globalAlpha = 1; X.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); X.lineCap = X.lineJoin = 'round';
-    if (!calm && (kick > 0.05 || shake > 0)) { const z = 1.001 + kick * kick * 0.035 + shake * 0.03; X.translate(cx + Math.sin(shake * 26) * shake * 5, gy - 60); X.scale(z, z); X.translate(-cx, 60 - gy); X.drawImage(b.bg.c, 0, 0, W, H); }
-    else { X.setTransform(1, 0, 0, 1, 0, 0); X.drawImage(b.bg.c, 0, 0); X.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0); }
+    if (!calm && (kick > 0.05 || shake > 0)) { const z = 1.001 + kick * kick * 0.035 + shake * 0.03; X.translate(cx + Math.sin(shake * 26) * shake * 5, gyNow - 60); X.scale(z, z); X.translate(-cx, 60 - gyNow); }
+    world(); scenery(b);
     // Lichtkegel im Club wandern
     const pl = PLACES[place]; if (pl.beams && fade < 0.5) { X.globalCompositeOperation = 'lighter'; pl.beams.forEach((f, i) => { const q = sprite('beam' + f, 120, 420, (c) => { c.fillStyle = lg(c, 0, 0, 0, 420, f + '70', f + '00'); c.beginPath(); c.moveTo(56, 0); c.lineTo(64, 0); c.lineTo(118, 420); c.lineTo(2, 420); c.fill(); }); X.save(); X.translate(cx + (i - 1.5) * 96, 128); X.rotate(Math.sin(t * (0.6 + i * 0.13) + i * 2) * 0.55); X.globalAlpha = 0.6 + (calm ? 0 : pulse * 0.4); stamp(q, -60, 0); X.restore(); }); X.globalCompositeOperation = 'source-over'; X.globalAlpha = 1; }
-    crowd(b, t, beatNow); stamp(b.board, 0, gy - 40);
-    if (fade > 0 && baked[old]) { X.globalAlpha = fade; X.drawImage(baked[old].bg.c, 0, 0, W, H); stamp(baked[old].board, 0, gy - 40); X.globalAlpha = 1; }
+    crowd(b, t, beatNow); fence(b);
+    if (fade > 0 && baked[old]) { X.globalAlpha = fade; scenery(baked[old]); fence(baked[old]); X.globalAlpha = 1; }
 
     // Stimmung: das stärkste Mittel färbt den Bildrand
     let top = 'shot'; if (s) for (const k of E.SUBSTANCES) if (s.fx[k] > s.fx[top]) top = k; const want = s ? Math.min(1, s.fx[top] * 1.3) : 0; if (want > 0.1) mood = top; force += (want - force) * Math.min(1, dt * 4);
     const col = play && force > 0.1 ? TINT[mood] : look.s.a;
 
-    if (rip) { rip.t -= dt * 1.7; if (rip.t <= 0) rip = null; } const [nl, nt] = P(-G.half, G.height, 8); if (rip) { rect(X, nl, nt, G.half * 2 * nlScale(), gy - nt, '#120a1a4a'); net(X, (x, y) => Math.max(0, 1 - Math.hypot(x - rip.x, y - rip.y) / 78) * rip.t * 15 * Math.cos((1 - rip.t) * 14)); } else stamp(sprite('net', W, H, (c) => net(c)), 0, 0);
+    const k = corners(), base = sprite('goal', k.r - k.l + 20, k.bo - k.t + 20, (c) => { c.translate(10 - k.l, 10 - k.t); net(c, null, k); }); if (rip) { rip.t -= dt * 1.7; if (rip.t <= 0) rip = null; }
+    if (rip) { rect(X, k.l, k.t, k.r - k.l, k.B - k.t, '#120a1a50'); const rx = cx + (rip.x - cx) / f, ry = hor + (rip.y - hor) / f; net(X, (x, y) => Math.max(0, 1 - Math.hypot(x - rx, y - ry) / 84) * rip.t * 17 * Math.cos((1 - rip.t) * 14), k); } else stamp(base, k.l - 10, k.t - 10);
+    X.restore();
+    if (play) { X.strokeStyle = '#fffaf0d0'; X.lineWidth = 3; X.beginPath(); X.ellipse(cx, by + 28, 62, 16, 0, 0, TAU); X.stroke(); }
 
     const list = []; if (play) {
       for (const o of s.targets) if (!born.has(o.id)) born.set(o.id, t); if (born.size > 60) for (const k of born.keys()) { if (born.size < 30) break; born.delete(k); }
       for (const o of s.targets) target(o, t, 1 + 0.25 * s.fx.pill);
     }
-    goalFrame(play ? s.multi : 0, col);
+    world(); goalFrame(play ? s.multi : 0, col, cheer, t); X.restore();
     for (const w of waves) { w.t += dt * 2.1; const q = 1 - Math.pow(1 - Math.min(1, w.t), 3); X.globalAlpha = Math.max(0, 1 - w.t) * (calm ? 0.4 : 0.95); circ(X, w.x, w.y, w.r * q + 10); X.lineWidth = 12 * (1 - w.t) + 1; X.strokeStyle = w.c; X.stroke(); X.lineWidth = 3; X.strokeStyle = '#ffffff'; X.stroke(); } X.globalAlpha = 1; waves = waves.filter((w) => w.t < 1);
+
+    const veil = sprite('veil', W / 4, H / 4, (c) => { c.scale(0.25, 0.25); rect(c, 0, 0, W, 170, lg(c, 0, 0, 0, 170, '#120a1ab0', '#120a1a00')); const g = c.createRadialGradient(cx, H * 0.5, Math.min(W, H) * 0.5, cx, H * 0.5, Math.max(W, H) * 0.78); g.addColorStop(0, '#120a1a00'); g.addColorStop(1, '#120a1a90'); rect(c, 0, 0, W, H, g); }); X.drawImage(veil.c, -12, -12, W + 24, H + 24);
 
     // Ball und Hindernisse nach Tiefe
     const sh = s && s.shot, z = s ? s.ball.z : 0;
@@ -146,7 +172,6 @@
     if (s && s.body < 30) { X.globalAlpha = (1 - s.body / 30) * 0.35 * (0.7 + 0.3 * Math.sin(t * 6)); rect(X, -20, -20, W + 40, H + 40, '#7a0f1e'); X.globalAlpha = 1; }
     if (dim < 1) { X.globalAlpha = Math.min(1, 1 - dim); rect(X, -20, -20, W + 40, H + 40, '#120a1a'); X.globalAlpha = 1; }
   }
-  const nlScale = () => scaleAt(8);
   function drawBall(s, sh, dt, col) {
     tail.forEach((p, i) => { if (!i) return; const u = 1 - i / tail.length; X.globalAlpha = 0.5 * u; circ(X, p[0], p[1], E.BALL * p[2] * (0.35 + 0.65 * u), i < 4 ? '#ffffff' : col); }); X.globalAlpha = 1;
     if (drop && !sh) { drop.vy += 620 * dt; drop.x += drop.vx * dt; drop.y += drop.vy * dt; const r = E.BALL * drop.s * 0.95, f = drop.floor - r; if (drop.y > f) { drop.y = f; drop.vy *= -0.5; drop.vx *= 0.7; } oval(X, drop.x + 2, drop.floor + 1, r, r * 0.25, '#0a061066'); ball(X, drop.x, drop.y, r, spin += drop.vx * dt * 0.05, 0.3, look.b); return; }
