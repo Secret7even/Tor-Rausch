@@ -169,6 +169,21 @@
       for (const m of [-1, 1]) { const q = cx + m * 172; rect(c, q - 2.5, gy - 250, 5, 246, '#241c38'); line(c, 5, '#241c38', q, gy - 249, q - m * 24, gy - 256); beam(c, q - m * 26, gy - 252, m * 0.1, 240, 66, '#ffd99a', '4c'); }
       floor(c, v, '#4a4166', { grid: 60, cells: (i, j) => (j % 4 === 2 && i % 2 ? '#fff3e0b0' : null), shine: [[-140, 90, '#ff4f7d'], [140, 90, '#7dffb0'], [0, 100, '#ffd23b']] });
     } },
+    { id: 'halle', name: 'Stahlwerk', level: 3, board: ['#00b7a8', '#14101c'], beams: ['#22e0d0', '#ff3d6e', '#22e0d0', '#ffffff'], cast: [['l', { skin: '#a86b46', hair: '#1c120d', shirt: '#14101c', dots: '#22e0d0', st: 1, pose: 'dance', stick: '#22e0d0', happy: 1, tee: 1 }]], paint(c, v, r) {
+      const { W, gy, cx } = v; rect(c, 0, 0, W, gy, lg(c, 0, 0, 0, gy, '#0a1420', '#123040', '#1a5058'));
+      for (let n = 11; n > 0; n--) { const z = n * 17; rect(c, cx - z * 1.25, gy - 180 - z * 0.72, z * 2.5, z * 1.44, n % 2 ? ['#22e0d0', '#17a89e', '#ff3d6e'][n % 3] : '#0c1a24', 3); }
+      c.save(); c.globalCompositeOperation = 'lighter'; glow(c, cx, gy - 180, 250, '#22e0d0', '58'); c.restore();
+      for (let m = -4; m < 5; m++) if (m) { const x = cx + m * 96 + Math.sign(m) * 58; rect(c, x - 15, 0, 30, gy, lg(c, x - 15, 0, x + 15, 0, '#26343e', '#4a6470', '#141d26')); for (let y = 20; y < gy; y += 34) { circ(c, x - 9, y, 2, '#0c141b'); circ(c, x + 9, y, 2, '#0c141b'); } rect(c, x - 3, gy - 250, 6, 150, '#eafffb', 3); c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, gy - 175, 80, '#22e0d0', '44'); c.restore(); }
+      for (const m of [-1, 1]) for (let q = 0; q < 2; q++) { const x = cx + m * 176, y = gy - 92 - q * 72; rect(c, x - 32, y, 64, 68, '#10161d', 4); circ(c, x, y + 36, 26, '#05080b'); circ(c, x, y + 36, 21, lg(c, x - 20, y, x + 20, y + 60, '#48606c', '#16202a')); circ(c, x, y + 36, 7, '#22e0d0'); }
+      rect(c, 0, 116, W, 5, '#0a1018'); rect(c, 0, 130, W, 3, '#0a1018'); for (let x = 0; x < W; x += 16) line(c, 1.5, '#0a1018', x, 118, x + 8, 131, x + 16, 118);
+      floor(c, v, '#173440', { grid: 44, seam: '#07101890', cells: (i, j) => ((i * 3 + j * 2) % 8 === 0 ? '#22e0d050' : (i + j) % 2 ? '#ffffff0a' : null), shine: [[-100, 90, '#22e0d0'], [110, 80, '#ff3d6e']] });
+    } },
+    { id: 'tunnel', name: 'Neontunnel', level: 6, board: ['#8a2be2', '#fff3e0'], beams: ['#ff3df0', '#35c8ff', '#ff3df0', '#35c8ff'], cast: [['r', { skin: '#efc29c', hair: '#ff3df0', shirt: '#14101c', st: 5, pose: 'up', happy: 1, stick: '#35c8ff' }]], paint(c, v, r) {
+      const { W, gy, cx } = v; rect(c, 0, 0, W, gy, lg(c, 0, 0, 0, gy, '#0d0624', '#2a0f5c', '#5a1a86')); const vy = gy - 96;
+      for (let n = 9; n > 0; n--) { const k = Math.pow(1.34, n) * 22, col = n % 2 ? '#ff3df0' : '#35c8ff'; c.save(); c.globalCompositeOperation = 'lighter'; for (const [w, al] of [[16, '22'], [8, '44'], [3.4, 'ff']]) { c.strokeStyle = (w < 4 ? shade(col, 0.45) : col) + al; c.lineWidth = w * (0.5 + n * 0.08); c.beginPath(); c.moveTo(cx - k * 1.15, gy + 4); c.lineTo(cx - k * 1.15, vy - k * 0.3); c.arc(cx, vy - k * 0.3, k * 1.15, Math.PI, TAU); c.lineTo(cx + k * 1.15, gy + 4); c.stroke(); } c.restore(); }
+      c.save(); c.globalCompositeOperation = 'lighter'; glow(c, cx, vy, 130, '#ffd9ff', '99'); c.restore();
+      floor(c, v, '#2c1260', { grid: 44, seam: '#0d062490', cells: (i, j) => (j % 3 === 0 ? '#ff3df03c' : (i + j * 2) % 5 === 0 ? '#35c8ff40' : null), shine: [[-90, 90, '#ff3df0'], [100, 90, '#35c8ff']] });
+    } },
   ];
 
   /* ---------- Ziele: runde Scheiben mit farbigem Ring ---------- */

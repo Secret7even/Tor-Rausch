@@ -52,10 +52,22 @@
   <nav>
     <p id="best"></p>
     <button id="play" class="go">Nacht starten</button>
-    <button id="daily" class="alt"><span>Nacht des Tages</span><small>Heute für alle dieselben Ziele</small></button>
+    <div class="trio two"><button id="daily" class="alt"><span>Nacht des Tages</span><small id="dayleft"></small></button><button id="weekly" class="alt cup"><span>Wochen-Cup</span><small id="weekleft"></small></button></div>
+    <button id="lvl" data-go="level"><span id="lvlname"></span><span class="bar"><i id="lvlbar"></i></span></button>
     <div class="trio"><button data-go="shop">Shop</button><button data-go="board">Rangliste</button><button data-go="rules">Regeln</button></div>
   </nav>
   <claude-share></claude-share>
+</section>
+
+<section id="level" class="screen page" hidden>
+  <header><button data-go="menu" class="ghost">Zurück</button><h2 tabindex="-1">Level</h2><span class="purse" id="lvlxp"></span></header>
+  <p id="lvltext"></p>
+  <h3>Heute</h3>
+  <ul id="jobs" class="tasks"></ul>
+  <h3>Was du freischaltest</h3>
+  <ol id="levels" class="tasks levels"></ol>
+  <h3>Aufgaben</h3>
+  <ul id="tasks" class="tasks"></ul>
 </section>
 
 <section id="shop" class="screen page" hidden>
@@ -63,8 +75,6 @@
   <p>Garderobenmarken gibt es nur fürs Spielen: 1 pro Treffer, 1 extra pro Volltreffer, 2 pro Stunde. Alles hier ist reine Optik und Musik.</p>
   <div class="tabs" role="group" aria-label="Kategorie" id="shoptabs"></div>
   <div id="goods" class="goods"></div>
-  <h3>Aufgaben</h3>
-  <ul id="tasks" class="tasks"></ul>
 </section>
 
 <section id="board" class="screen page" hidden>
@@ -73,7 +83,7 @@
   <p id="boardnote"></p>
   <ol id="ranks" class="ranks"></ol>
   <form id="join" hidden>
-    <label for="nick">Dein Spielname. Er ist für alle sichtbar, die das Spiel hier öffnen.</label>
+    <label for="nick">Dein Spielname. Er ist für alle sichtbar, die das Spiel öffnen. Nimm nicht deinen echten.</label>
     <div><input id="nick" maxlength="16" autocomplete="off" placeholder="z. B. Letzter Gast"><button class="go">Eintragen</button></div>
   </form>
 </section>
@@ -81,10 +91,11 @@
 <section id="rules" class="screen page" hidden>
   <header><button data-go="menu" class="ghost">Zurück</button><h2 tabindex="-1">Regeln</h2><span></span></header>
   <div class="moves">
-    <div><b>Wischen</b><p>Vom Ball zum Ziel. Wo du loslässt, fliegt er hin. Schnell gewischt fliegt er flacher und härter.</p></div>
-    <div><b>Anschneiden</b><p>Im Bogen wischen, und der Ball dreht sich um Türsteher und Tänzer herum.</p></div>
+    <div><b>Wischen</b><p>Vom Ball zum Ziel. Wo du loslässt, fliegt er hin. Wie du wischst, bestimmt die Schussart.</p></div>
     <div><b>Ziehen</b><p>Nach Kokain und Speed die Line entlangwischen. Gibt Bonuspunkte. Später hat sie Kurven.</p></div>
   </div>
+  <h3>Schussarten</h3>
+  <div id="styles" class="styles"></div>
   <h3>Was im Tor hängt</h3>
   <dl id="kinds" class="kinds"></dl>
   <h3>Punkte</h3>
@@ -114,6 +125,7 @@
   <dl id="stats"></dl>
   <p id="after"></p>
   <p id="unlocked"></p>
+  <p id="rank" aria-live="polite"></p>
   <button id="again" class="go">Noch eine Nacht</button>
   <div class="trio two"><button data-go="board">Rangliste</button><button data-go="menu">Menü</button></div>
 </section>
