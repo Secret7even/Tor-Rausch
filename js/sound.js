@@ -1,4 +1,4 @@
-/* TORRAUSCH – Techno und Geräusche, komplett im Browser erzeugt. Substanzen verändern den Klang. */
+/* TOR-RAUSCH – Techno und Geräusche, komplett im Browser erzeugt. Substanzen verändern den Klang. */
 (function (root) {
   'use strict';
   const TRACKS = [
@@ -12,7 +12,7 @@
   const data = () => root.TR_STORE.data, on = () => ac && data().sound;
 
   function wake() {
-    if (!data().sound) return;
+    if (!data().sound && !data().music) return;
     try {
       if (!ac) {
         ac = new (root.AudioContext || root.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.55; const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.connect(master); master.connect(ac.destination);
@@ -55,7 +55,7 @@
   }
   /* beat läuft im Spiel, der Klang wird ein kleines Stück vorausgeplant. Ohne s (Menü) hört man den Club durch die Wand. */
   function music(beat, bpm, hour, s) {
-    if (!on() || ac.state !== 'running') return;
+    if (!ac || !data().music || ac.state !== 'running') return;
     const bps = bpm / 60, tr = TRACKS.find((x) => x.id === data().track) || TRACKS[0]; sixteenth = 0.25 / bps; energy = s ? s.multi + (hour - 1) * 0.6 : 4;
     const cut = s ? 18000 * Math.pow(0.07, s.fx.joint) * Math.pow(0.35, s.crash) * (s.body < 30 ? Math.pow(0.1, 1 - s.body / 30) : 1) : 420; filter.frequency.setTargetAtTime(s && s.pull ? 300 : Math.max(160, cut), ac.currentTime, 0.12); bus.gain.setTargetAtTime(s ? 1 : 0.35, ac.currentTime, 0.15);
     const det = s ? Math.sin(s.time * 1.7) * 55 * s.fx.shot : 0, end = Math.floor((beat + 0.13 * bps) * 4); if (step > end + 2 || step < end - 8) { step = end - 1; hush = -1; }

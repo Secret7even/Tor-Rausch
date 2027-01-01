@@ -1,4 +1,4 @@
-/* TORRAUSCH – Spiellogik. Kein DOM, kein Zeichnen, damit sie testbar bleibt.
+/* TOR-RAUSCH – Spiellogik. Kein DOM, kein Zeichnen, damit sie testbar bleibt.
    Meter: x = 0 ist die Tormitte, y = 0 der Boden. Der Ball startet bei z = 0, die Torlinie liegt bei z = -GOAL.dist. */
 (function (root) {
   'use strict';

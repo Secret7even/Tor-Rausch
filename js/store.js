@@ -1,4 +1,4 @@
-/* TORRAUSCH – Spielstand, Shop, Aufgaben und Ranglisten.
+/* TOR-RAUSCH – Spielstand, Shop, Aufgaben und Ranglisten.
    Der Spielstand liegt im Browser (localStorage). Die gemeinsame Rangliste läuft auf der Webseite über Supabase
    (rangliste.sql), als Claude-Artifact über dessen Datenbank; ohne Netz gibt es nur die lokale Liste. */
 (function (root) {
@@ -9,10 +9,10 @@
     best: 0, bestStreak: 0, bestTime: 0, bestHour: 0, curls: 0, runs: 0, hits: 0, bulls: 0, waters: 0, dailies: 0, done: [],
     top: [], day: '', dayBest: 0, dayStreak: 0, dayTime: 0, nick: '', week: '', weekBest: 0, weekStreak: 0, weekTime: 0, weeklies: 0, bosses: 0, tunnels: 0, kinds: 0,
     key: '', sent: {}, daily: { day: '', got: {}, done: [] },
-    sound: true, buzz: true, calm: !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches),
+    mode: '', music: true, sound: true, buzz: true, calm: !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches),
   });
   let data = fresh();
-  try { data = Object.assign(data, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* ohne Speicher spielbar */ }
+  try { const old = JSON.parse(localStorage.getItem(KEY) || '{}'); data = Object.assign(data, old); if (old.sound === false && old.music === undefined) data.music = false; } catch (e) { /* ohne Speicher spielbar */ }
   for (const id of fresh().owned) if (!data.owned.includes(id)) data.owned.push(id);
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* s. o. */ } };
 

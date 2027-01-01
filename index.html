@@ -2,13 +2,13 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>TORRAUSCH</title>
-<meta name="claude:search" content="Arcade-Spiel ab 18 an acht Orten einer langen Nacht: Man wischt einen Ball auf Ziele in einem Tor, mit und ohne Hindernisse. Jedes Ziel ist ein Rauschmittel und verändert Farben, Ton und Tempo, bis die Nacht im Absturz endet. Farbige, gemalte Comic-Optik mit Serien, Multiplikator, Shop und Rangliste. Highscore-Spiel, Torschuss-Spiel, Wisch-Spiel.">
+<title>TOR-RAUSCH</title>
+<meta name="claude:search" content="Arcade-Spiel ab 18: Straßenfußball bei Nacht. Man wischt einen Ball auf Ziele in einem Metalltor, mit sechs Schussarten und mit Türstehern im Weg. Jedes Ziel ist ein Rauschmittel, bis die Nacht im Absturz endet. Beton, Graffiti, Flutlicht, Schwarz, Weiß und Signalgelb. Mit Tages- und Wochenwettbewerb, Profil, Shop und Rangliste.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#17111d">
-<meta name="description" content="TORRAUSCH – Wie lang geht dein Rausch? Arcade-Spiel ab 18.">
+<meta name="theme-color" content="#0d0d0d">
+<meta name="description" content="TOR-RAUSCH – Wie lang geht dein Rausch? Arcade-Spiel ab 18.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="TORRAUSCH">
+<meta property="og:title" content="TOR-RAUSCH">
 <meta property="og:description" content="Wie lang geht dein Rausch? Arcade-Spiel ab 18.">
 <meta property="og:url" content="https://secret7even.github.io/Tor-Rausch/">
 <meta property="og:image" content="https://secret7even.github.io/Tor-Rausch/vorschau.jpg">
@@ -23,13 +23,13 @@
 
 <div id="hud" hidden>
   <div class="meters">
-    <div><span>Rausch</span><div class="bar" role="meter" aria-label="Rausch" aria-valuemin="0" aria-valuemax="100"><i id="high"></i></div></div>
-    <div><span>Körper</span><div class="bar body" role="meter" aria-label="Körper" aria-valuemin="0" aria-valuemax="100"><i id="body"></i></div></div>
+    <div class="m"><span>Rausch</span><b id="highv">75</b><div class="bar" role="meter" aria-label="Rausch" aria-valuemin="0" aria-valuemax="100"><i id="high"></i></div></div>
+    <div class="m body"><span>Körper</span><b id="bodyv">100</b><div class="bar" role="meter" aria-label="Körper" aria-valuemin="0" aria-valuemax="100"><i id="body"></i></div></div>
+    <button id="pause" aria-label="Pause"><svg viewBox="0 0 20 20" width="22" height="22"><path d="M4 3h4v14H4zM12 3h4v14h-4z" fill="currentColor"/></svg></button>
   </div>
   <div class="row">
     <div><b id="score">0</b><span id="clock"></span></div>
     <div class="mid"><b id="multi">×1</b><span id="streak"></span></div>
-    <button id="pause" class="ghost" aria-label="Pause"><svg viewBox="0 0 20 20" width="20" height="20"><path d="M5 3h3.5v14H5zM11.500 3H15v14h-3.500z" fill="currentColor"/></svg></button>
   </div>
 </div>
 <div id="pops" aria-hidden="true"></div>
@@ -37,31 +37,36 @@
 
 <main>
 <section id="gate" class="screen home" hidden>
-  <header><h1 aria-label="TORRAUSCH">TOR<span>RAUSCH</span></h1></header>
+  <h1 class="vh">TOR-RAUSCH</h1>
   <div class="card">
     <h2 tabindex="-1">Ab 18 Jahren</h2>
     <p>Dieses Spiel zeigt Alkohol und illegale Drogen, Kontrollverlust und Zusammenbrüche. Es ist Fiktion, keine Empfehlung.</p>
-    <p>Lichteffekte können bei Epilepsie Anfälle auslösen. In den Einstellungen lassen sie sich verringern.</p>
+    <p>Lichteffekte können bei Epilepsie Anfälle auslösen. In den Optionen lassen sie sich verringern.</p>
     <button id="adult" class="go">Ich bin 18 oder älter</button>
     <button id="minor">Ich bin jünger</button>
   </div>
 </section>
 
 <section id="menu" class="screen home" hidden>
-  <header><h1 aria-label="TORRAUSCH">TOR<span>RAUSCH</span></h1><p>Wie lang geht dein Rausch?</p></header>
+  <h1 class="vh">TOR-RAUSCH – Wie lang geht dein Rausch?</h1>
   <nav>
-    <p id="best"></p>
+    <div id="modes" class="modes" role="group" aria-label="Spielmodus"></div>
+    <p id="modetext" aria-live="polite"></p>
     <button id="play" class="go">Nacht starten</button>
-    <div class="trio two"><button id="daily" class="alt"><span>Nacht des Tages</span><small id="dayleft"></small></button><button id="weekly" class="alt cup"><span>Wochen-Cup</span><small id="weekleft"></small></button></div>
-    <button id="lvl" data-go="level"><span id="lvlname"></span><span class="bar"><i id="lvlbar"></i></span></button>
-    <div class="trio"><button data-go="shop">Shop</button><button data-go="board">Rangliste</button><button data-go="rules">Regeln</button></div>
+    <div class="dock">
+      <button data-go="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM2.500 22c0-5 4-8.500 9.500-8.500s9.500 3.500 9.500 8.500z" fill="currentColor"/></svg><span>Profil</span></button>
+      <button data-go="board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l5 5 5-8 5 8 5-5-2 13H4zM4 20.500h16V23H4z" fill="currentColor"/></svg><span>Rangliste</span></button>
+      <button data-go="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2l4 3 4-3 7 4-2.500 5.500L18 10.500V22H6V10.500l-2.500 1L1 6z" fill="currentColor"/></svg><span>Shop</span></button>
+      <button data-go="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h10v3H3zM17 2h3v7h-3zM3 10.500h3v3H3zM8 8.500h3v7H8zM13 10.500h8v3h-8zM3 17h8v3H3zM15 15h3v7h-3z" fill="currentColor"/></svg><span>Optionen</span></button>
+    </div>
   </nav>
   <claude-share></claude-share>
 </section>
 
-<section id="level" class="screen page" hidden>
-  <header><button data-go="menu" class="ghost">Zurück</button><h2 tabindex="-1">Level</h2><span class="purse" id="lvlxp"></span></header>
-  <p id="lvltext"></p>
+<section id="profile" class="screen page" hidden>
+  <header><button data-go="menu" class="ghost">Zurück</button><h2 tabindex="-1">Profil</h2><span class="purse" id="pmarks"></span></header>
+  <div class="id"><div id="pfig"></div><div><strong id="pname"></strong><span id="lvlname"></span><div class="bar"><i id="lvlbar"></i></div><p id="lvltext"></p></div></div>
+  <dl id="pstats" class="facts"></dl>
   <h3>Heute</h3>
   <ul id="jobs" class="tasks"></ul>
   <h3>Was du freischaltest</h3>
@@ -88,8 +93,15 @@
   </form>
 </section>
 
+<section id="settings" class="screen page" hidden>
+  <header><button data-go="menu" class="ghost">Zurück</button><h2 tabindex="-1">Optionen</h2><span></span></header>
+  <div id="toggles" class="toggles"></div>
+  <button data-go="rules" class="wide">Regeln und Schussarten</button>
+  <form id="rename"><label for="nick2">Spielname für die Rangliste</label><div><input id="nick2" maxlength="16" autocomplete="off" placeholder="z. B. Letzter Gast"><button>Speichern</button></div><p id="renamed" aria-live="polite"></p></form>
+</section>
+
 <section id="rules" class="screen page" hidden>
-  <header><button data-go="menu" class="ghost">Zurück</button><h2 tabindex="-1">Regeln</h2><span></span></header>
+  <header><button data-go="settings" class="ghost">Zurück</button><h2 tabindex="-1">Regeln</h2><span></span></header>
   <div class="moves">
     <div><b>Wischen</b><p>Vom Ball zum Ziel. Wo du loslässt, fliegt er hin. Wie du wischst, bestimmt die Schussart.</p></div>
     <div><b>Ziehen</b><p>Nach Kokain und Speed die Line entlangwischen. Gibt Bonuspunkte. Später hat sie Kurven.</p></div>
@@ -105,8 +117,6 @@
   <p id="multitext"></p>
   <h3>Wann die Nacht endet</h3>
   <p id="energytext"></p>
-  <h3>Einstellungen</h3>
-  <div id="toggles" class="toggles"></div>
   <h3>Im echten Leben</h3>
   <p>Bei einem Zusammenbruch sofort 112 rufen und sagen, was genommen wurde. Die Sucht- und Drogenhotline berät anonym und rund um die Uhr: 01806 313031 (kostenpflichtig).</p>
 </section>
@@ -117,15 +127,15 @@
   <button id="quit">Nacht beenden</button>
 </section>
 
-<section id="result" class="screen over" hidden>
+<section id="result" class="screen end" hidden>
   <p id="ending"></p>
   <h2 tabindex="-1" id="final"></h2>
-  <p id="lasted"></p>
   <p id="record"></p>
-  <dl id="stats"></dl>
-  <p id="after"></p>
-  <p id="unlocked"></p>
   <p id="rank" aria-live="polite"></p>
+  <p id="lasted"></p>
+  <dl id="stats" class="facts"></dl>
+  <p id="unlocked"></p>
+  <p id="after"></p>
   <button id="again" class="go">Noch eine Nacht</button>
   <div class="trio two"><button data-go="board">Rangliste</button><button data-go="menu">Menü</button></div>
 </section>

@@ -1,6 +1,6 @@
-# TORRAUSCH – Wie lang geht dein Rausch?
+# TOR-RAUSCH – Wie lang geht dein Rausch?
 
-Arcade-Spiel **ab 18** für Handy und Desktop. Ein Tor steht mitten in der Nacht – im Club, im Hinterhof, in der U-Bahn, auf dem Dach –, im Tor hängen Ziele, du wischst den Ball darauf.
+Arcade-Spiel **ab 18** für Handy und Desktop. Ein Metalltor steht nachts auf Beton – im Käfig, im Hinterhof, unter der Bahnbrücke, am Hafen –, im Tor hängen Ziele, du wischst den Ball darauf.
 Jedes Ziel ist ein Rauschmittel und verändert Licht, Ton und Spielablauf. Irgendwann ist die Nacht vorbei: nüchtern oder Absturz.
 
 Das Spiel ist Fiktion. Es nennt keine Mengen, Mischungen oder Bezugswege, zeigt Folgen und nennt Hilfsangebote. Vor dem Start
@@ -43,7 +43,13 @@ Alle Werte stehen in `RULES`, `KINDS`, `STYLES` und `MODS` in `js/engine.js`; di
   Eintrag löschen: Supabase, Tabelle `torrausch_scores`.
   Die Punkte meldet der Browser selbst; ein Wettbewerb mit Preisen bräuchte einen Server, der nachrechnet.
 
+## Designsystem
+
+Schwarz, Anthrazit, Weiß und Signalgelb `#ffd400`. Rot steht nur für Rausch und Fehler, Grün nur für Körper. Die Werte stehen oben in `css/style.css`, für die Leinwand in `js/world.js` (`GELB`, `INK`).
+Knewave für Logo, Titel und Hauptknopf; Barlow Condensed für alles, was man lesen muss. Gelbe Fläche = wichtigste Aktion oder Auswahl. Schwarz-gelbes Band nur als Kante.
+Effekte: Schuss Kamera, Treffer gelbe Farbe, Fehlversuch roter Bildfehler, Multiplikator gelbes Aufblitzen, Netz beult aus, Ende dunkel. „Weniger Lichteffekte“ dämpft sie.
+
 ## Dateien
 
 `js/engine.js` Spiellogik ohne DOM · `js/world.js` gemalte Orte (8 und 2 zum Freischalten, Wechsel alle 3 Treffer), Figuren, Ziele, Ball · `js/stage.js` setzt das Bild zusammen und bewegt es · `js/sound.js` erzeugter Techno · `js/store.js` Spielstand,
-Shop, Ranglisten · `js/main.js` Schleife, Wischen, Bildschirme · `fonts/` Anton und Outfit (SIL OFL)
+Shop, Ranglisten · `js/main.js` Schleife, Wischen, Bildschirme · `fonts/` Knewave und Barlow Condensed (SIL OFL)
